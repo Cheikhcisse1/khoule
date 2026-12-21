@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase, translateError } from '../lib/supabase';
 import { formatDate } from '../lib/format';

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useAuth } from '../../auth/AuthProvider';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
@@ -132,7 +132,7 @@ function GradeModal({ row, userId, onClose, onSaved }: { row: Row; userId: strin
           <form className="form" onSubmit={save}>
             <div className="ai-box">
               <Button type="button" variant="secondary" loading={ai.busy} onClick={runAi}>🖍️ Pré-corriger avec Stylo Rouge</Button>
-              <span className="small muted">{aiNote ?? 'L’IA lit la consigne, le texte et les photos de la copie, puis propose une note et des commentaires. Rien n’est envoyé à l’élève sans votre validation.'}</span>
+              <span className="small muted">{aiNote ?? 'L’IA lit la consigne, le texte (nom et coordonnées masqués) et les photos de la copie, puis propose une note et des commentaires. Les photos sont transmises telles quelles au service d’IA : évitez de la lancer si une photo montre le visage de l’élève. Rien n’est envoyé à l’élève sans votre validation.'}</span>
             </div>
             <Field label={`Note sur ${max}`} required>
               <input inputMode="decimal" value={sc} onChange={(e) => setValue(e.target.value)} required placeholder={`0 – ${max}`} />

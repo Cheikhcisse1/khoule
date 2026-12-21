@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { must, supabase } from '../lib/supabase';
 import { uploadFile } from '../lib/storage';
 import { formatDateTime, isPast, score } from '../lib/format';

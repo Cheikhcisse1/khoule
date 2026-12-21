@@ -1,4 +1,4 @@
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router';
 import { useAuth } from '../../auth/AuthProvider';
 import { useRefData } from '../../lib/hooks';
 import { Button } from '../../components/ui';

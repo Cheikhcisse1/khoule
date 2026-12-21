@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router';
 import { RequireRole } from './auth/RequireRole';
 import { homeFor, useAuth } from './auth/AuthProvider';
 import { Layout } from './components/Layout';
@@ -10,6 +10,7 @@ import { isConfigured } from './lib/supabase';
 import { SetupNotice } from './pages/SetupNotice';
 
 // Chaque page est chargée à la demande : le premier affichage reste léger sur une connexion 3G
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
 const Login = lazy(() => import('./pages/Login').then((m) => ({ default: m.Login })));
 const Register = lazy(() => import('./pages/Register').then((m) => ({ default: m.Register })));
 const ForgotPassword = lazy(() => import('./pages/PasswordPages').then((m) => ({ default: m.ForgotPassword })));
@@ -65,6 +66,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/connexion" element={<Login />} />
+      <Route path="/confidentialite" element={<PrivacyPage />} />
       <Route path="/inscription" element={<Register />} />
       <Route path="/mot-de-passe-oublie" element={<ForgotPassword />} />
       <Route path="/nouveau-mot-de-passe" element={<ResetPassword />} />

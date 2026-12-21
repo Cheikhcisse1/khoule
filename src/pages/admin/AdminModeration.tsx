@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { fullName, timeAgo } from '../../lib/format';

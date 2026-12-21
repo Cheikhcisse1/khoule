@@ -1,0 +1,53 @@
+# Intégration continue : rien n'est fusionné dans main sans build ni tests de sécurité verts.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (types, build, dépendances)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Vérification des types et build
+        run: npm run build
+      - name: Vulnérabilités connues (dépendances de production)
+        run: npm audit --omit=dev --audit-level=high
+
+  database:
+    name: Base de données (migrations + tests RLS)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Migrations, seed et tests de sécurité dans un PostgreSQL jetable
+        run: sh supabase/tests/run.sh
+
+  edge-functions:
+    name: Edge Functions (types)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: deno check
+        # copie hors du projet : sinon Deno suit le package.json du frontend
+        run: |
+          cp -r supabase/functions "$RUNNER_TEMP/functions"
+          cd "$RUNNER_TEMP"
+          deno check functions/*/index.ts

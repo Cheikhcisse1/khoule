@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import type { ReactNode } from 'react';
 import { COURSE_STATUS, DAYS, formatDateTime, formatTime, fullName } from '../lib/format';
 import type { Course, CourseSession, Schedule } from '../lib/types';

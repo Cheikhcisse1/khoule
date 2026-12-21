@@ -3,6 +3,7 @@ User-agent: *
 Allow: /$
 Allow: /inscription
 Allow: /connexion
+Allow: /confidentialite
 Disallow: /admin
 Disallow: /eleve
 Disallow: /intervenant

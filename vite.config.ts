@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks: {
-            react: ['react', 'react-dom', 'react-router-dom'],
+            react: ['react', 'react-dom', 'react-router'],
             supabase: ['@supabase/supabase-js'],
           },
         },

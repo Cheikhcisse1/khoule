@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { BarList, Button, Card, ErrorBox, PageHeader, Spinner, StatCard, useAction } from '../../components/ui';
