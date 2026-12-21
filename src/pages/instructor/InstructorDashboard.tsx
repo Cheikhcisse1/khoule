@@ -1,4 +1,4 @@
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router';
 import { useMySchools } from '../../lib/schools';
 import { useAuth } from '../../auth/AuthProvider';
 import { must, supabase } from '../../lib/supabase';

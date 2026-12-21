@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import { must, supabase } from '../lib/supabase';
 import { useLoad } from '../lib/hooks';
 import { fetchCourses } from '../lib/queries';

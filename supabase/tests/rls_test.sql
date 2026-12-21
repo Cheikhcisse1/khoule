@@ -168,7 +168,10 @@ insert into public.assignments (id, course_id, exercise_id, due_at)
 values ('99999999-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-000000000001',
         'ffffffff-0000-0000-0000-000000000001', now() + interval '7 days');
 do $$ begin
-  assert (select count(*) from public.students) = 1, 'T13 : l''intervenant voit uniquement ses élèves inscrits';
+  -- minimisation (migration 24) : nom et progression oui, fiche élève (téléphone, tuteur…) non
+  assert (select count(*) from public.students) = 0, 'T13 : l''intervenant ne lit pas la fiche personnelle de ses élèves';
+  assert (select count(*) from public.profiles where id = 'cccccccc-0000-0000-0000-000000000001') = 1,
+         'T13b : l''intervenant voit toujours le nom de ses élèves inscrits';
 end $$;
 reset role;
 

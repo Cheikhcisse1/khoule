@@ -1,0 +1,113 @@
+import { useEffect } from 'react';
+import { Link } from 'react-router';
+import { Logo } from '../components/Logo';
+
+// Politique de confidentialité : chaque phrase décrit ce que fait réellement la plateforme
+// (règles d'accès RLS, Edge Functions, durées de conservation). À tenir à jour à chaque évolution.
+const UPDATED = '21 décembre 2026';
+
+export function PrivacyPage() {
+  useEffect(() => {
+    document.title = 'Confidentialité et protection des mineurs · Khoulé Éducation';
+    return () => { document.title = 'Khoulé Éducation'; };
+  }, []);
+
+  return (
+    <div className="legal">
+      <header className="legal-top">
+        <Link to="/" aria-label="Retour à l’accueil"><Logo /></Link>
+        <Link to="/inscription" className="btn btn-primary">Créer un compte</Link>
+      </header>
+
+      <main className="legal-body">
+        <h1>Confidentialité et protection des mineurs</h1>
+        <p className="muted">Dernière mise à jour : {UPDATED}</p>
+
+        <p>
+          Khoulé Éducation accompagne des élèves, souvent mineurs, de la CI à la Terminale, et des étudiants du supérieur.
+          Cette page explique simplement quelles données nous utilisons, pourquoi, qui peut les voir et comment exercer vos droits.
+          Elle s’applique dans le cadre de la loi sénégalaise n° 2008-12 du 25 janvier 2008 sur la protection des données à caractère
+          personnel, sous le contrôle de la Commission de protection des données personnelles (CDP).
+        </p>
+
+        <h2>1. Les données que nous utilisons</h2>
+        <ul>
+          <li><strong>Compte</strong> : prénom, nom, adresse e-mail, rôle (élève, étudiant, intervenant, responsable d’établissement, administration).</li>
+          <li><strong>Élève</strong> : classe ou filière, établissement s’il en a choisi un, année de naissance et téléphone (facultatifs),
+            nom, lien, téléphone et e-mail du parent ou tuteur, accord du parent (avec sa date).</li>
+          <li><strong>Intervenant</strong> : niveau d’études, spécialité, expérience, téléphone.</li>
+          <li><strong>Vie scolaire</strong> : inscriptions aux cours, devoirs rendus (texte, photos, fichiers), corrections et notes,
+            progression dans les leçons, présences, observations de l’établissement, bulletins.</li>
+          <li><strong>Échanges</strong> : questions et réponses, messages, conversations avec l’assistant IA.</li>
+        </ul>
+        <p>Nous ne vendons aucune donnée, n’affichons aucune publicité et n’utilisons aucun outil de mesure d’audience.</p>
+
+        <h2>2. Pourquoi</h2>
+        <p>
+          Uniquement pour organiser le soutien scolaire : donner accès aux bons cours, permettre aux intervenants de corriger
+          et de suivre la progression, prévenir l’élève et sa famille, et permettre à l’établissement de faire l’appel et les bulletins.
+        </p>
+
+        <h2>3. Les mineurs</h2>
+        <ul>
+          <li>Chaque compte élève est vérifié et validé par l’administration ou par la direction de son établissement avant d’accéder aux cours.</li>
+          <li>L’accord du parent ou du tuteur est demandé à l’inscription et enregistré avec sa date.</li>
+          <li>Un élève ne peut pas écrire en privé à un autre élève : la messagerie privée relie l’élève à ses intervenants et à l’administration.</li>
+          <li>Les intervenants voient le nom de leurs élèves et leur travail, mais <strong>pas</strong> leur téléphone, leur année de naissance
+            ni les coordonnées de leurs parents.</li>
+        </ul>
+
+        <h2>4. Qui peut voir quoi</h2>
+        <ul>
+          <li><strong>L’élève</strong> voit ses propres données, ses notes, ses présences et ses échanges.</li>
+          <li><strong>Ses intervenants</strong> voient, pour leurs cours seulement : nom, devoirs rendus, notes, progression et présences.</li>
+          <li><strong>La direction de son établissement</strong> (s’il en a choisi un) voit sa fiche, ses notes, ses présences et rédige les observations.
+            Ces observations ne sont visibles que de l’établissement et de l’administration.</li>
+          <li><strong>L’administration de Khoulé Éducation</strong> a accès à l’ensemble pour gérer la plateforme ; son compte est protégé
+            par une vérification en deux étapes.</li>
+        </ul>
+        <p>Ces règles sont appliquées directement par la base de données (« Row Level Security ») et vérifiées par des tests automatiques.</p>
+
+        <h2>5. L’assistant d’intelligence artificielle</h2>
+        <ul>
+          <li>Les questions posées à l’assistant, et les copies que l’intervenant fait pré-corriger, sont envoyées au service d’IA
+            <strong> Groq</strong> (États-Unis) pour produire une réponse.</li>
+          <li>Avant l’envoi, nous masquons automatiquement les adresses e-mail, les numéros de téléphone et le nom de l’élève dans le texte.
+            Les photos de copies ne peuvent pas être masquées : l’intervenant décide s’il les fait lire par l’IA.</li>
+          <li>Les données des élèves ne sont jamais envoyées au service de secours (Google Gemini), sauf activation expresse par l’administration.</li>
+          <li>L’assistant peut se tromper : une note proposée par l’IA n’est jamais transmise sans validation de l’intervenant.</li>
+          <li>L’historique des conversations est visible de son auteur et de l’administration, peut être effacé à tout moment par son auteur,
+            et est supprimé automatiquement après 90 jours.</li>
+        </ul>
+
+        <h2>6. Où sont les données, et pour combien de temps</h2>
+        <ul>
+          <li>Base de données et fichiers : <strong>Supabase</strong>, hébergement à Paris (Union européenne), chiffré en transit.</li>
+          <li>Site : <strong>Vercel</strong> (distribution des pages, sans accès aux données des comptes).</li>
+          <li>Comptes et contenus scolaires : conservés tant que le compte existe. La suppression d’un compte par l’administration
+            efface ses données et ses fichiers personnels.</li>
+          <li>Historique de l’assistant IA : 90 jours. Compteurs d’utilisation de l’IA : 30 jours.</li>
+        </ul>
+
+        <h2>7. Autres services utilisés</h2>
+        <ul>
+          <li><strong>Visioconférence</strong> : les cours en direct s’ouvrent sur Jitsi Meet (meet.jit.si) ou le lien choisi par l’intervenant.</li>
+          <li><strong>Polices et icônes</strong> : chargées depuis Google Fonts.</li>
+          <li><strong>Vérification des mots de passe</strong> : à l’inscription, seuls les 5 premiers caractères d’une empreinte du mot de passe
+            sont envoyés au service Pwned Passwords pour refuser les mots de passe déjà piratés ; le mot de passe lui-même ne quitte jamais votre appareil.</li>
+          <li><strong>Vidéos</strong> : les vidéos YouTube intégrées utilisent le mode « sans cookie ».</li>
+        </ul>
+
+        <h2>8. Vos droits</h2>
+        <p>
+          Vous pouvez demander à consulter, corriger ou supprimer vos données, ou celles de votre enfant mineur, et retirer votre accord.
+          La plupart des informations se corrigent directement dans la page « Mon profil ». Pour toute autre demande, écrivez à
+          l’administration depuis la messagerie de la plateforme ou par les contacts indiqués en bas de la page d’accueil.
+          Vous pouvez aussi saisir la CDP (Commission de protection des données personnelles du Sénégal).
+        </p>
+
+        <p className="legal-back"><Link to="/">← Retour à l’accueil</Link></p>
+      </main>
+    </div>
+  );
+}

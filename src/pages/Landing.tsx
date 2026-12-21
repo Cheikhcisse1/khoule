@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Logo } from '../components/Logo';
 
 const LEVELS = [
@@ -107,7 +107,7 @@ export function Landing() {
             </a>
           ))}
         </nav>
-        <p className="small">© {new Date().getFullYear()} Khoulé Éducation</p>
+        <p className="small">© {new Date().getFullYear()} Khoulé Éducation · <Link to="/confidentialite">Confidentialité et protection des mineurs</Link></p>
       </footer>
     </div>
   );

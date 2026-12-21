@@ -1,7 +1,7 @@
 // Khoulé Éducation : application installable et coquille consultable hors connexion.
 // Seuls les fichiers du site (même origine) sont mis en cache ; les données Supabase
 // (notes, messages, cours…) ne le sont jamais, pour ne rien laisser sur un téléphone partagé.
-const CACHE = 'khoule-v1';
+const CACHE = 'khoule-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -27,7 +27,7 @@ self.addEventListener('fetch', (event) => {
       fetch(req)
         .then((res) => {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('/', copy));
+          if (res.ok) caches.open(CACHE).then((c) => c.put('/', copy));   // jamais une page d'erreur
           return res;
         })
         .catch(() => caches.match('/')),

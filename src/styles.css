@@ -619,3 +619,19 @@ button.tt-slot { border-top: 0; border-right: 0; border-bottom: 0; font: inherit
 .roll-btn.on.roll-absent { background: var(--danger); border-color: var(--danger); color: #fff; }
 .roll-btn.on.roll-retard { background: var(--gold); border-color: var(--gold); color: var(--ink); }
 .roll-btn.on.roll-excuse { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+/* ---------- Pages légales (confidentialité) ---------- */
+.landing-foot a { color: #fff; text-decoration: underline; }
+.legal { min-height: 100vh; background: var(--card); }
+.legal-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .75rem clamp(1rem, 4vw, 3rem); border-bottom: 1px solid var(--line); }
+.legal-body { max-width: 46rem; margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 2rem) 4rem; }
+.legal-body h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); line-height: 1.2; margin: 0 0 .25rem; }
+.legal-body h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; color: var(--green-800); }
+.legal-body p, .legal-body li { color: var(--ink); }
+.legal-body ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
+.legal-back { margin-top: 2.5rem; }
+@media (max-width: 480px) {
+  .legal-top { padding: .6rem 1rem; }
+  .legal-top .btn { padding: .45rem .8rem; font-size: .9rem; white-space: nowrap; }
+}

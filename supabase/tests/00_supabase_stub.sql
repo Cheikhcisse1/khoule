@@ -54,3 +54,9 @@ create table auth.mfa_factors (
   factor_type text default 'totp',
   status text default 'unverified'
 );
+
+-- pg_cron (absent de l'image postgres) : planification simulée
+create schema cron;
+create table cron.job (jobid bigserial primary key, jobname text, schedule text, command text);
+create function cron.schedule(p_name text, p_schedule text, p_command text) returns bigint
+language sql as $$ insert into cron.job (jobname, schedule, command) values (p_name, p_schedule, p_command) returning jobid $$;

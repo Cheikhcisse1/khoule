@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { supabase, translateError } from '../lib/supabase';
 import { useLoad, useRefData } from '../lib/hooks';
 import type { School, SchoolProgram } from '../lib/types';
@@ -163,7 +163,7 @@ export function Register() {
                 <label className="check">
                   <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
                   <span>Le parent ou tuteur autorise l’élève à utiliser la plateforme et accepte que ses données soient utilisées
-                    uniquement pour l’accompagnement scolaire.</span>
+                    uniquement pour l’accompagnement scolaire (<Link to="/confidentialite" target="_blank">confidentialité et protection des mineurs</Link>).</span>
                 </label>
               )}
             </fieldset>}

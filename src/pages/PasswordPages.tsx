@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { supabase, translateError } from '../lib/supabase';
 import { Button, Field } from '../components/ui';
 import { checkPassword } from '../lib/password';

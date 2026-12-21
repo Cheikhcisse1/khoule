@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router';
 import type { ReactNode } from 'react';
 import { homeFor, useAuth } from './AuthProvider';
 import type { Role } from '../lib/types';

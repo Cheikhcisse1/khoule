@@ -152,10 +152,14 @@ Pensez à ajouter l'URL de production dans les *Redirect URLs* de Supabase.
 - Un intervenant ne voit que les élèves inscrits à **ses** cours et leurs travaux ; il ne crée des cours
   que pour les classes/matières que l'administration lui a affectées.
 - Rôle, statut et validation de candidature ne sont modifiables que par un admin (triggers).
-- Coordonnées des élèves et des tuteurs : visibles uniquement par l'élève, l'admin et ses intervenants.
+- Fiche élève (téléphone, année de naissance, coordonnées du tuteur) : visible uniquement par l'élève, l'admin et
+  la direction de son établissement. Les intervenants voient le nom, les travaux, les notes et la progression,
+  pas la fiche (migration `20261221000024_minimisation_fiche_eleve.sql`).
   Téléphones des intervenants : admin uniquement. Consentement du tuteur horodaté.
 - Fichiers dans des buckets **privés**, accès contrôlé par dossier, ouverture via URL signée de 60 s.
 - Comptes suspendus : perte immédiate de tout accès (vérifié à chaque requête).
+- Page publique [`/confidentialite`](src/pages/PrivacyPage.tsx) : données traitées, qui voit quoi, IA, durées de
+  conservation, droits (loi sénégalaise 2008-12, CDP). **À mettre à jour à chaque évolution qui touche aux données.**
 
 ### Espaces école (directeurs, proviseurs, responsables de filière)
 
@@ -191,19 +195,35 @@ Pensez à ajouter l'URL de production dans les *Redirect URLs* de Supabase.
 - **Pré-correction Stylo Rouge** (fenêtre de correction) : note + commentaires question par question à partir de la
   consigne, du texte et de 3 photos maximum (pas les PDF) ; l'intervenant relit avant d'enregistrer.
 - Edge Function `supabase/functions/ai` : Groq (`openai/gpt-oss-120b`, photos `qwen/qwen3.8-27b`), secours Gemini si
-  le secret `GEMINI_API_KEY` existe. Secret requis : `GROQ_API_KEY`. Lectures avec la RLS de l'appelant.
+  le secret `GEMINI_API_KEY` existe, **uniquement pour l'assistant intervenant** : les questions d'élèves et les copies
+  n'y partent que si le secret `AI_GEMINI_FOR_STUDENTS=on` est défini (l'offre gratuite de Gemini peut réutiliser
+  les contenus). Secret requis : `GROQ_API_KEY`. Lectures avec la RLS de l'appelant.
+- Protection des mineurs : e-mails, numéros de téléphone et nom de l'élève masqués avant l'envoi à l'IA et dans
+  l'historique (`redact`) ; la copie est traitée comme une donnée (les consignes cachées du type « mets 20/20 » sont
+  ignorées et signalées).
 - Quotas quotidiens (offre gratuite Groq) : 30 questions par élève, 100 par intervenant (`AI_LIMIT_STUDENT`,
   `AI_LIMIT_STAFF`) ; un appel en échec n'est pas décompté. Historique (`ai_messages`) visible par son auteur et
   l'admin, effaçable par l'auteur, purgé après 90 jours par la tâche pg_cron `ai-cleanup-nightly` (03:00 UTC, `ai_cleanup()`).
 
 ## 7. Tests
 
-**Tests de sécurité de la base** (PostgreSQL jetable dans Docker, 12 scénarios / ~40 assertions :
-inscriptions, rôles, isolation des élèves, affectations, devoirs, notes, fichiers, Q&R, messages,
-annonces, suspension) :
+**Tests de sécurité de la base** (PostgreSQL jetable dans Docker, 23 scénarios, environ 120 vérifications) :
+- `supabase/tests/rls_test.sql` : inscriptions, rôles, isolation des élèves, affectations, devoirs, notes, fichiers,
+  Q&R, messages, direct, bibliothèque, disponibilités, 2FA, annonces, suspension ;
+- `supabase/tests/rls_test_ecoles.sql` : périmètre des directeurs et responsables de classe, isolation entre écoles,
+  cours d'établissement, fiche élève réservée à la direction, appel, observations, assistant IA (historique privé,
+  quotas réservés au serveur, purge planifiée).
+
+Le script s'arrête avec un code d'erreur au premier échec (pg_cron est simulé par le stub) :
 ```bash
 sh supabase/tests/run.sh
 ```
+Sous Git Bash (Windows), préfixer par `MSYS_NO_PATHCONV=1`.
+
+**Intégration continue** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) : à chaque push sur `main` et
+chaque pull request : types et build du frontend, `npm audit` (vulnérabilités hautes), migrations et tests RLS,
+`deno check` des Edge Functions. Pour qu'aucune mise en ligne Vercel ne se fasse sans tests verts : travailler sur
+une branche, ouvrir une pull request, et rendre la CI obligatoire sur `main` (GitHub → Settings → Branches).
 **Vérification du frontend** :
 ```bash
 npm run typecheck

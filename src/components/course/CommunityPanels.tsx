@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad, useRefData } from '../../lib/hooks';
 import { COURSE_FORMAT, COURSE_STATUS, DAYS, formatDateTime, fromLocalInput, fullName, timeAgo, toLocalInput } from '../../lib/format';

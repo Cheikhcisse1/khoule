@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { must, supabase } from '../lib/supabase';
 import { useLoad } from '../lib/hooks';
@@ -135,8 +135,9 @@ export function AssistantPage() {
       <Card>
         <p className="small muted" style={{ margin: 0 }}>
           {tutor
-            ? 'L’assistant est une intelligence artificielle : il peut se tromper. Il t’aide à comprendre mais ne fait pas tes devoirs. Ne lui donne jamais ton nom, ton numéro ou ton adresse. Tes échanges sont visibles par toi et par l’administration de Khoulé Éducation.'
-            : 'Réponses générées par IA (Groq, gratuit) : vérifiez-les avant de les utiliser avec vos élèves.'}
+            ? 'L’assistant est une intelligence artificielle : il peut se tromper. Il t’aide à comprendre mais ne fait pas tes devoirs. Ne lui donne jamais ton nom, ton numéro ou ton adresse (ton nom et les numéros de téléphone sont masqués automatiquement s’ils t’échappent). Tes questions sont traitées par un service d’IA externe et gardées 90 jours, visibles par toi et par l’administration. '
+            : 'Réponses générées par IA (Groq, gratuit) : vérifiez-les avant de les utiliser avec vos élèves. N’y saisissez pas de données personnelles d’élèves. '}
+          <Link to="/confidentialite">En savoir plus</Link>.
           {remaining !== null && ` Questions restantes aujourd’hui : ${remaining}.`}
         </p>
         {lines.length > 0 && <div className="row" style={{ marginTop: '.6rem' }}>
