@@ -3,11 +3,29 @@ import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { must, supabase } from '../lib/supabase';
 import { useLoad } from '../lib/hooks';
-import { askAi, type AiMode } from '../lib/ai';
+import { askAi, sourceLink, SOURCE_KIND, type AiMode, type AiSource } from '../lib/ai';
 import { Button, Card, ConfirmButton, Empty, ErrorBox, PageHeader, Spinner, useAction } from '../components/ui';
 import { AiText } from '../components/AiText';
 
-interface Line { id: string | number; role: 'user' | 'assistant'; content: string }
+interface Line { id: string | number; role: 'user' | 'assistant'; content: string; sources?: AiSource[] | null }
+
+/** Sources citées sous une réponse, avec un lien vers le cours ou la bibliothèque. */
+function Sources({ list }: { list: AiSource[] }) {
+  return (
+    <ol className="ai-sources" aria-label="Sources citées">
+      {list.map((s) => {
+        const to = sourceLink(s);
+        const label = `${s.title}${s.page ? `, page ${s.page}` : ''}`;
+        return (
+          <li key={s.n} value={s.n}>
+            <span className="muted">{SOURCE_KIND[s.kind] ?? 'Document'} · </span>
+            {to ? <Link to={to}>{label}</Link> : label}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 const SUGGESTIONS: Record<AiMode, string[]> = {
   tutor: [
@@ -32,13 +50,23 @@ export function AssistantPage() {
   const [params] = useSearchParams();
   const courseId = params.get('cours') ?? undefined;
   const assignmentId = params.get('devoir') ?? undefined;
-  const thread = assignmentId ? `assignment:${assignmentId}` : courseId ? `course:${courseId}` : 'general';
+  const doc = params.get('doc') ?? undefined;   // « Interroger ce document » : lesson:<id>, material:<id>, library:<id>
+  const [strict, setStrict] = useState(false);
 
   const { data, error, loading, reload } = useLoad(async () => {
     let title = '';
     let instructorId: string | null = null;
     let courseLink: string | null = null;
-    if (assignmentId) {
+    let thread = assignmentId ? `assignment:${assignmentId}` : courseId ? `course:${courseId}` : 'general';
+    let docState: string | null = null;
+    if (doc) {
+      const [kind, ref] = doc.split(':');
+      const d = must(await supabase.from('doc_sources').select('id,title,status').eq('kind', kind).eq('ref_id', ref).maybeSingle()) as
+        { id: string; title: string; status: string } | null;
+      title = d ? `Document « ${d.title} »` : 'Document introuvable';
+      thread = d ? `doc:${d.id}` : 'general';
+      docState = d?.status ?? 'missing';
+    } else if (assignmentId) {
       const a = must(await supabase.from('assignments')
         .select('exercise:exercises(title), course:courses(id,title,instructor_id)').eq('id', assignmentId).maybeSingle()) as unknown as
         { exercise: { title: string } | null; course: { id: string; title: string; instructor_id: string } | null } | null;
@@ -52,10 +80,10 @@ export function AssistantPage() {
       instructorId = c?.instructor_id ?? null;
       courseLink = c ? `/cours/${c.id}` : null;
     }
-    const hist = must(await supabase.from('ai_messages').select('id,role,content')
+    const hist = must(await supabase.from('ai_messages').select('id,role,content,sources')
       .eq('user_id', uid).eq('mode', mode).eq('thread', thread).order('id').limit(60)) as Line[];
-    return { title, instructorId, courseLink, hist };
-  }, [uid, mode, thread]);
+    return { title, instructorId, courseLink, hist, thread, docState };
+  }, [uid, mode, courseId, assignmentId, doc]);
 
   const [lines, setLines] = useState<Line[]>([]);
   const [text, setText] = useState('');
@@ -77,9 +105,9 @@ export function AssistantPage() {
     setLines((l) => [...l, { id: `u${Date.now()}`, role: 'user', content: q }]);
     void run(async () => {
       try {
-        const r = await askAi(mode, q, { courseId, assignmentId });
-        setLines((l) => [...l, { id: `a${Date.now()}`, role: 'assistant', content: r.answer }]);
-        setRemaining(r.remaining);
+        const r = await askAi(mode, q, doc ? { doc } : { courseId, assignmentId, strict });
+        setLines((l) => [...l, { id: `a${Date.now()}`, role: 'assistant', content: r.answer, sources: r.sources }]);
+        if (r.remaining !== null) setRemaining(r.remaining);
       } catch (err) {
         setLines((l) => l.slice(0, -1));
         setText(q);
@@ -89,11 +117,21 @@ export function AssistantPage() {
   };
 
   const clear = async () => {
-    must(await supabase.from('ai_messages').delete().eq('user_id', uid).eq('mode', mode).eq('thread', thread));
+    must(await supabase.from('ai_messages').delete().eq('user_id', uid).eq('mode', mode).eq('thread', data.thread));
     setLines([]);
   };
 
   const tutor = mode === 'tutor';
+  const docNote = data.docState && data.docState !== 'indexed' ? ({
+    missing: 'Ce document est introuvable ou ne vous est pas accessible.',
+    pending: 'Ce document est en cours de préparation pour l’assistant : revenez dans quelques minutes.',
+    indexing: 'Ce document est en cours de préparation pour l’assistant : revenez dans quelques minutes.',
+    skipped: 'L’assistant ne peut pas lire ce document (seuls les leçons et les PDF contenant du texte sont lus ; un PDF scanné n’a pas de texte).',
+    error: 'La lecture de ce document a échoué. Prévenez l’intervenant qui l’a déposé.',
+  } as Record<string, string>)[data.docState] : null;
+  const suggestions = doc
+    ? ['Résume ce document en quelques points.', 'Quelles sont les notions importantes à retenir ?', 'Pose-moi 3 questions pour vérifier que j’ai compris.']
+    : SUGGESTIONS[mode];
   return (
     <>
       <PageHeader
@@ -112,23 +150,33 @@ export function AssistantPage() {
           {lines.length === 0 && (
             <Empty icon="💡" title={tutor ? 'Pose ta question' : 'Que voulez-vous préparer ?'}>
               <div className="ai-suggest">
-                {SUGGESTIONS[mode].map((s) => <button key={s} type="button" className="chip" onClick={() => tutor || !s.endsWith(':') ? send(undefined, s) : setText(s + ' ')}>{s}</button>)}
+                {suggestions.map((s) => <button key={s} type="button" className="chip" onClick={() => tutor || !s.endsWith(':') ? send(undefined, s) : setText(s + ' ')}>{s}</button>)}
               </div>
             </Empty>
           )}
           {lines.map((m) => (
             <div key={m.id} className={`bubble-row ${m.role === 'user' ? 'mine' : ''}`}>
-              <div className={`bubble ${m.role === 'assistant' ? 'ai' : ''}`}>{m.role === 'assistant' ? <AiText text={m.content} /> : <p>{m.content}</p>}</div>
+              <div className={`bubble ${m.role === 'assistant' ? 'ai' : ''}`}>
+                {m.role === 'assistant' ? <AiText text={m.content} /> : <p>{m.content}</p>}
+                {m.role === 'assistant' && !!m.sources?.length && <Sources list={m.sources} />}
+              </div>
             </div>
           ))}
           {busy && <div className="bubble-row"><div className="bubble ai"><p className="muted">L’assistant réfléchit…</p></div></div>}
           <div ref={bottom} />
         </div>
+        {docNote && <p className="alert alert-info ai-docnote" role="status">{docNote}</p>}
+        {!doc && (
+          <label className="check small ai-strict">
+            <input type="checkbox" checked={strict} onChange={(e) => setStrict(e.target.checked)} />
+            Uniquement d’après les cours et documents de la plateforme
+          </label>
+        )}
         <form className="chat-input" onSubmit={send}>
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={2000} aria-label="Votre question"
             placeholder={tutor ? 'Écris ta question ou ce que tu as déjà essayé…' : 'Votre demande…'}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) send(e); }} />
-          <Button type="submit" loading={busy} disabled={!text.trim()}>Envoyer</Button>
+          <Button type="submit" loading={busy} disabled={!text.trim() || !!docNote}>Envoyer</Button>
         </form>
       </section>
 

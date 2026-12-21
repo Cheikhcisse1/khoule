@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { guessKind, removeFile, uploadFile } from '../../lib/storage';
@@ -11,6 +12,12 @@ import {
 import { FileLinks, FilePicker } from '../Files';
 import { WorkCard } from '../StudentWork';
 import { openFile } from '../../lib/storage';
+import { indexSoon } from '../../lib/ai';
+
+/** Ouvre l'assistant sur ce contenu : il répond d'après le document et cite les passages. */
+const AskLink = ({ doc, label }: { doc: string; label?: string }) => (
+  <Link className="btn btn-ghost" to={`/assistant?doc=${doc}`} title="Interroger ce document avec l’assistant">🤖{label ? ` ${label}` : ''}</Link>
+);
 
 export interface PanelProps {
   course: Course;
@@ -83,6 +90,7 @@ export function LessonsPanel({ course, manage, userId }: PanelProps) {
                   {data.done.has(l.id) ? '↺ Marquer comme non terminée' : '✓ J’ai terminé cette leçon'}
                 </Button>
               )}
+              {l.published && l.content && <AskLink doc={`lesson:${l.id}`} label="Questions sur cette leçon" />}
             </div>
           </div>
         </details>
@@ -103,6 +111,7 @@ function LessonModal({ lesson, courseId, onClose, onSaved }:
         published: f.published ?? true, position: Number(f.position) || 0 };
       if (lesson.id) must(await supabase.from('lessons').update(row).eq('id', lesson.id));
       else must(await supabase.from('lessons').insert(row));
+      indexSoon();
       onClose();
       onSaved();
     }, 'Leçon enregistrée.');
@@ -167,6 +176,7 @@ export function MaterialsPanel({ course, manage, userId }: PanelProps) {
         }));
       }
       setFiles([]); setLink({ title: '', url: '' }); setAdding(false);
+      indexSoon();
       await reload();
     }, 'Supports ajoutés.');
   };
@@ -193,6 +203,7 @@ export function MaterialsPanel({ course, manage, userId }: PanelProps) {
                 <span className="material-icon" aria-hidden>{KIND_ICON[m.kind]}</span>
                 <span><strong>{m.title}</strong><small className="muted">{m.kind === 'link' ? 'Lien externe' : fileSize(m.size_bytes)} · {formatDate(m.created_at)}</small></span>
               </button>
+              {m.file_path && /\.pdf$/i.test(m.file_path) && <AskLink doc={`material:${m.id}`} />}
               {manage && <ConfirmButton variant="ghost" message="Supprimer ce support ?" onConfirm={() => void remove(m)}>🗑️</ConfirmButton>}
             </li>
           ))}

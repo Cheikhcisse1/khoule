@@ -4,7 +4,7 @@ import { Logo } from '../components/Logo';
 
 // Politique de confidentialité : chaque phrase décrit ce que fait réellement la plateforme
 // (règles d'accès RLS, Edge Functions, durées de conservation). À tenir à jour à chaque évolution.
-const UPDATED = '21 décembre 2026';
+const UPDATED = '22 décembre 2026';
 
 export function PrivacyPage() {
   useEffect(() => {
@@ -75,6 +75,9 @@ export function PrivacyPage() {
           <li>Avant l’envoi, nous masquons automatiquement les adresses e-mail, les numéros de téléphone et le nom de l’élève dans le texte.
             Les photos de copies ne peuvent pas être masquées : l’intervenant décide s’il les fait lire par l’IA.</li>
           <li>Les données des élèves ne sont jamais envoyées au service de secours (Google Gemini), sauf activation expresse par l’administration.</li>
+          <li>Pour répondre, l’assistant cherche d’abord dans les leçons et documents de la plateforme que <em>vous</em> avez le droit de lire,
+            et cite les passages utilisés. Cette recherche est faite chez notre hébergeur (Supabase), sans service extérieur ;
+            seuls les passages retenus (contenus de cours, pas de données personnelles) accompagnent la question envoyée à l’IA.</li>
           <li>L’assistant peut se tromper : une note proposée par l’IA n’est jamais transmise sans validation de l’intervenant.</li>
           <li>L’historique des conversations est visible de son auteur et de l’administration, peut être effacé à tout moment par son auteur,
             et est supprimé automatiquement après 90 jours.</li>

@@ -4,7 +4,14 @@ import { supabase } from './supabase';
 // Appels à l'Edge Function `ai` (Groq gratuit côté serveur, la clé n'est jamais dans le navigateur).
 export type AiMode = 'tutor' | 'instructor';
 
-export interface AiChatReply { answer: string; thread: string; remaining: number }
+/** Source citée par une réponse : leçon, support de cours ou document de la bibliothèque. */
+export interface AiSource { n: number; source_id: string; kind: 'lesson' | 'material' | 'library'; title: string; page: number | null; course_id: string | null }
+
+export interface AiChatReply { answer: string; thread: string; sources: AiSource[]; grounded: boolean; remaining: number | null }
+
+/** Lien vers le contenu cité. */
+export const sourceLink = (s: AiSource) => s.course_id ? `/cours/${s.course_id}` : s.kind === 'library' ? '/documents' : null;
+export const SOURCE_KIND: Record<AiSource['kind'], string> = { lesson: 'Leçon', material: 'Support de cours', library: 'Document' };
 
 export interface AiCorrection {
   note: number;
@@ -24,6 +31,10 @@ const MESSAGES: Record<string, string> = {
   message_too_long: 'Message trop long (2 000 caractères maximum).',
   no_readable_content: 'Cette copie ne contient ni texte ni photo lisible (les PDF ne sont pas encore lus par l’IA).',
   not_found: 'Copie introuvable.',
+  doc_not_found: 'Ce document est introuvable ou ne vous est pas accessible.',
+  doc_not_indexed: 'Ce document est en cours de préparation pour l’assistant. Réessayez dans quelques minutes.',
+  doc_unreadable: 'L’assistant ne peut pas lire ce document (seuls les leçons et les PDF contenant du texte sont lus).',
+  no_embeddings: 'La recherche dans les cours n’est pas disponible sur ce serveur.',
 };
 
 async function invoke<T>(body: Record<string, unknown>): Promise<T> {
@@ -36,8 +47,16 @@ async function invoke<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-export const askAi = (mode: AiMode, message: string, ctx: { courseId?: string; assignmentId?: string } = {}) =>
-  invoke<AiChatReply>({ mode, message, course_id: ctx.courseId, assignment_id: ctx.assignmentId });
+export const askAi = (mode: AiMode, message: string, ctx: { courseId?: string; assignmentId?: string; doc?: string; strict?: boolean } = {}) =>
+  invoke<AiChatReply>({ mode, message, course_id: ctx.courseId, assignment_id: ctx.assignmentId, doc: ctx.doc, strict: ctx.strict });
+
+export interface IndexResult { indexed: number; skipped: number; errors: number; left: number }
+
+/** Prépare les nouveaux contenus pour l'assistant (leçons, PDF). */
+export const indexContent = () => invoke<IndexResult>({ mode: 'index' });
+
+/** Après un dépôt ou une modification : indexation en arrière-plan, sans bloquer ni afficher d'erreur. */
+export const indexSoon = () => { void indexContent().catch(() => {}); };
 
 export const preCorrect = (submissionId: string) =>
   invoke<{ result: AiCorrection; skipped_files: number; remaining: number }>({ mode: 'correct', submission_id: submissionId });

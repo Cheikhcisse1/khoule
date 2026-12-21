@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
-import { BarList, Button, Card, ErrorBox, PageHeader, Spinner, StatCard, useAction } from '../../components/ui';
+import { BarList, Button, Card, ErrorBox, PageHeader, Spinner, StatCard, useAction, useToast } from '../../components/ui';
+import { indexContent } from '../../lib/ai';
 
 interface Stats {
   students: number; instructors: number; pending_instructors: number; suspended: number;
@@ -39,6 +40,36 @@ async function downloadBackup() {
   a.download = `sauvegarde-khoule-education-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+const INDEX_LABEL: Record<string, string> = {
+  indexed: 'prêts', pending: 'en attente', indexing: 'en cours', skipped: 'non lisibles (liens, vidéos, PDF scannés)', error: 'en erreur',
+};
+
+/** Contenus lus par l'assistant (leçons, PDF) : état de l'indexation et relance manuelle. */
+function AssistantIndexCard() {
+  const { data, reload } = useLoad(async () =>
+    must(await supabase.rpc('doc_index_stats')) as { status: string; sources: number; chunks: number }[], []);
+  const { busy, run } = useAction();
+  const toast = useToast();
+  const waiting = (data ?? []).filter((r) => r.status === 'pending' || r.status === 'indexing').reduce((n, r) => n + Number(r.sources), 0);
+  return (
+    <Card title="🤖 Assistant : contenus lus">
+      <p className="small muted" style={{ marginTop: 0 }}>
+        L’assistant répond d’après les leçons et les PDF de la plateforme et cite ses sources. Les nouveaux contenus
+        sont préparés automatiquement après chaque dépôt.
+      </p>
+      <ul className="small" style={{ margin: '0 0 .7rem', paddingLeft: '1.1rem' }}>
+        {(data ?? []).map((r) => <li key={r.status}><strong>{r.sources}</strong> {INDEX_LABEL[r.status] ?? r.status}{r.status === 'indexed' ? ` (${r.chunks} passages)` : ''}</li>)}
+        {data && data.length === 0 && <li>Aucun contenu pour le moment.</li>}
+      </ul>
+      <Button variant="secondary" loading={busy} disabled={!waiting} onClick={() => void run(async () => {
+        const r = await indexContent();
+        await reload();
+        toast(`${r.indexed} contenu(s) préparé(s)${r.left ? `, ${r.left} restant(s) : relancez` : ''}${r.errors ? `, ${r.errors} erreur(s)` : ''}.`);
+      })}>Indexer maintenant{waiting ? ` (${waiting})` : ''}</Button>
+    </Card>
+  );
 }
 
 export function AdminDashboard() {
@@ -113,6 +144,7 @@ export function AdminDashboard() {
       <div className="grid-dash">
         <Card title="Élèves par classe"><BarList items={data.students_by_class} /></Card>
         <Card title="Cours publiés par matière"><BarList items={data.courses_by_subject} /></Card>
+        <AssistantIndexCard />
         <Card title="Activité des 8 dernières semaines" className="span-2">
           <div className="weekchart" role="img" aria-label="Devoirs rendus et inscriptions par semaine">
             {data.weekly_activity.map((w) => (

@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { useMySchools } from '../lib/schools';
 import { must, supabase } from '../lib/supabase';
@@ -10,6 +11,7 @@ import {
   Badge, Button, Card, ConfirmButton, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useAction, useToast,
 } from '../components/ui';
 import { FilePicker } from '../components/Files';
+import { indexSoon } from '../lib/ai';
 
 export const DOC_KINDS: Record<string, { label: string; icon: string }> = {
   annale: { label: 'Annale / sujet d’examen', icon: '📜' },
@@ -143,6 +145,9 @@ export function LibraryPage() {
                   {d.description && <small>{d.description}</small>}
                 </span>
               </button>
+              {d.file_path && /\.pdf$/i.test(d.file_path) && (
+                <Link className="btn btn-ghost" to={`/assistant?doc=library:${d.id}`} title="Interroger ce document avec l’assistant">🤖</Link>
+              )}
               {(role === 'admin' || d.uploaded_by === profile!.id) && (
                 <>
                   <Button variant="ghost" onClick={() => setEditing(d)} aria-label="Modifier">✏️</Button>
@@ -200,6 +205,7 @@ function UploadModal({ pairs, userId, onClose, onDone }:
       if (f.url) {
         must(await supabase.from('library_documents').insert({ ...base, title: f.title || f.url, url: f.url }));
       }
+      indexSoon();
       onDone();
     }, 'Document publié : les élèves de la classe sont notifiés.');
   };
@@ -274,6 +280,7 @@ function EditDocModal({ doc, pairs, onClose, onDone }:
         title: f.title.trim() || doc.title, description: f.description.trim() || null, kind: f.kind,
         year: f.year ? Number(f.year) : null, class_id: Number(f.classId), subject_id: Number(f.subjectId),
       }).eq('id', doc.id));
+      indexSoon();
       onDone();
     }, moved ? 'Document déplacé : il est maintenant visible par la nouvelle classe.' : 'Document modifié.');
   };
