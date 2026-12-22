@@ -175,16 +175,28 @@ async function embedStep(admin: Db, s: Db, embed: Embed, budgetMs: number, done:
   await done({ status: 'indexed', indexed_at: new Date().toISOString() });
 }
 
-/** Recherche hybride sous la RLS de l'appelant : il ne retrouve que ce qu'il a le droit de lire. */
+// Mots d'une question qui ne disent rien du sujet (les articles sont déjà ignorés par PostgreSQL)
+const GENERIC = new Set(('or and comment pourquoi quand combien quel quelle quels quelles quoi est-ce peux peut pouvez veux voudrais savoir faire fait ' +
+  'expliquer explique expliquez moi aide aider donner donne calculer calcule trouver trouve dire dis signifie merci bonjour svp stp plait plaît question cours leçon').split(' '));
+
+/** Mots importants d'une question, reliés par « ou » : exiger tous les mots d'une phrase ne trouverait rien. */
+export function keywords(query: string): string {
+  const words = query.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [];
+  return [...new Set(words)].filter((w) => !GENERIC.has(w)).slice(0, 16).join(' or ');
+}
+
+/** Recherche hybride sous la RLS de l'appelant (il ne retrouve que ce qu'il peut lire). */
 export async function retrieve(caller: Db, embed: Embed, query: string, sourceId?: string): Promise<Hit[]> {
   const { data, error } = await caller.rpc('match_doc_chunks', {
-    p_embedding: JSON.stringify(await embed(query)), p_query: query, p_count: sourceId ? 8 : 6, p_source: sourceId ?? null,
+    p_embedding: JSON.stringify(await embed(query)), p_query: keywords(query), p_count: 12, p_source: sourceId ?? null,
   });
   if (error) { console.error('retrieve', error.message); return []; }
-  const hits = (data ?? []) as Hit[];
+  // Un même document déposé à deux endroits ne doit pas occuper deux places
+  const seen = new Set<string>();
+  const hits = ((data ?? []) as Hit[]).filter((h) => !seen.has(h.content) && seen.add(h.content));
   // Dans un document choisi, tout passage est pertinent ; sinon on écarte les morceaux trop éloignés
   // (sauf s'ils ressortent aussi en tête de la recherche par mots-clés).
-  return sourceId ? hits : hits.filter((h) => h.similarity >= MIN_SIMILARITY || (h.score >= 0.03 && h.similarity >= 0.72));
+  return sourceId ? hits.slice(0, 8) : hits.filter((h) => h.similarity >= MIN_SIMILARITY || (h.score >= 0.03 && h.similarity >= 0.72)).slice(0, 6);
 }
 
 /** Bloc « Sources » ajouté au prompt système. */
