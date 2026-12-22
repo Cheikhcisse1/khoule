@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
+    "polices": "node scripts/polices.mjs",
     "test:db": "sh supabase/tests/run.sh"
   },
   "dependencies": {

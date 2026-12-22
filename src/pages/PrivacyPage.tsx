@@ -97,7 +97,7 @@ export function PrivacyPage() {
         <h2>7. Autres services utilisés</h2>
         <ul>
           <li><strong>Visioconférence</strong> : les cours en direct s’ouvrent sur Jitsi Meet (meet.jit.si) ou le lien choisi par l’intervenant.</li>
-          <li><strong>Polices et icônes</strong> : chargées depuis Google Fonts.</li>
+          <li><strong>Polices et icônes</strong> : fournies par le site lui-même, sans appel à Google.</li>
           <li><strong>Vérification des mots de passe</strong> : à l’inscription, seuls les 5 premiers caractères d’une empreinte du mot de passe
             sont envoyés au service Pwned Passwords pour refuser les mots de passe déjà piratés ; le mot de passe lui-même ne quitte jamais votre appareil.</li>
           <li><strong>Vidéos</strong> : les vidéos YouTube intégrées utilisent le mode « sans cookie ».</li>

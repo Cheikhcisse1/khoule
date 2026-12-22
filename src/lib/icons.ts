@@ -1,5 +1,5 @@
-// Icônes Material Symbols embarquées dans la police du site (index.html la demande avec cette seule liste,
-// voir vite.config.ts). Pour utiliser une nouvelle icône, l'ajouter ici : https://fonts.google.com/icons
+// Icônes Material Symbols contenues dans la police du site (src/assets/polices/icones.woff2).
+// Pour en utiliser une nouvelle : l'ajouter ici (https://fonts.google.com/icons), puis lancer « npm run polices ».
 export const ICONS = [
   'account_circle', 'alarm', 'apartment', 'assignment', 'assignment_ind', 'attach_file', 'badge', 'bolt', 'calendar_month', 'call',
   'campaign', 'celebration', 'category', 'chat', 'close', 'cloud_off', 'co_present', 'dashboard', 'delete', 'description', 'download',

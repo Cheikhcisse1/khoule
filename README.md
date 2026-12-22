@@ -248,6 +248,8 @@ une branche, ouvrir une pull request, et rendre la CI obligatoire sur `main` (Gi
 ```bash
 npm run typecheck
 ```
+
+Nouvelle icône : l'ajouter dans `src/lib/icons.ts`, puis lancer `npm run polices` (la police est servie par le site).
 ```bash
 npm run build
 ```
