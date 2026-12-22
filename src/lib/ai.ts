@@ -52,8 +52,33 @@ export const askAi = (mode: AiMode, message: string, ctx: { courseId?: string; a
 
 export interface IndexResult { indexed: number; skipped: number; errors: number; left: number }
 
-/** Prépare les nouveaux contenus pour l'assistant (leçons, PDF). */
-export const indexContent = () => invoke<IndexResult>({ mode: 'index' });
+let indexing: Promise<IndexResult> | null = null;
+
+/** Prépare les nouveaux contenus pour l'assistant (leçons, PDF). Le serveur ne fait qu'une petite étape
+ *  par appel : on le rappelle jusqu'à ce que tout soit prêt. Une seule boucle à la fois par onglet. */
+export function indexContent(onProgress?: (r: IndexResult) => void): Promise<IndexResult> {
+  indexing ??= indexLoop(onProgress).finally(() => { indexing = null; });
+  return indexing;
+}
+
+async function indexLoop(onProgress?: (r: IndexResult) => void): Promise<IndexResult> {
+  const total: IndexResult = { indexed: 0, skipped: 0, errors: 0, left: 0 };
+  let failures = 0;
+  for (let step = 0; step < 3000; step++) {
+    try {
+      const r = await invoke<IndexResult & { worked: boolean }>({ mode: 'index' });
+      failures = 0;
+      total.indexed += r.indexed; total.skipped += r.skipped; total.errors += r.errors; total.left = r.left;
+      onProgress?.({ ...total });
+      if (!r.worked || !r.left) break;
+    } catch (e) {
+      // Une étape coupée par le serveur n'empêche pas de continuer avec les autres documents
+      if (++failures >= 4) throw e;
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
+  }
+  return total;
+}
 
 /** Après un dépôt ou une modification : indexation en arrière-plan, sans bloquer ni afficher d'erreur. */
 export const indexSoon = () => { void indexContent().catch(() => {}); };

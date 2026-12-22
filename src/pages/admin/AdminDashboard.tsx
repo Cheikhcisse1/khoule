@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
@@ -52,6 +53,7 @@ function AssistantIndexCard() {
     must(await supabase.rpc('doc_index_stats')) as { status: string; sources: number; chunks: number }[], []);
   const { busy, run } = useAction();
   const toast = useToast();
+  const [left, setLeft] = useState<number | null>(null);
   const waiting = (data ?? []).filter((r) => r.status === 'pending' || r.status === 'indexing').reduce((n, r) => n + Number(r.sources), 0);
   return (
     <Card title="🤖 Assistant : contenus lus">
@@ -64,10 +66,12 @@ function AssistantIndexCard() {
         {data && data.length === 0 && <li>Aucun contenu pour le moment.</li>}
       </ul>
       <Button variant="secondary" loading={busy} disabled={!waiting} onClick={() => void run(async () => {
-        const r = await indexContent();
-        await reload();
-        toast(`${r.indexed} contenu(s) préparé(s)${r.left ? `, ${r.left} restant(s) : relancez` : ''}${r.errors ? `, ${r.errors} erreur(s)` : ''}.`);
+        try {
+          const r = await indexContent((p) => setLeft(p.left));
+          toast(`${r.indexed} contenu(s) préparé(s)${r.left ? `, ${r.left} restant(s) : relancez` : ''}${r.errors ? `, ${r.errors} erreur(s)` : ''}.`);
+        } finally { setLeft(null); await reload(); }
       })}>Indexer maintenant{waiting ? ` (${waiting})` : ''}</Button>
+      {left !== null && <p className="small muted" role="status" style={{ marginBottom: 0 }}>Préparation en cours : {left} contenu(s) restant(s). Gardez cette page ouverte.</p>}
     </Card>
   );
 }

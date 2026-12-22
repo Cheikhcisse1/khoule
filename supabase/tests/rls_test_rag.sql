@@ -1,5 +1,5 @@
 -- =====================================================================
--- Tests de l'assistant avec sources (migration 25) : un morceau de document n'est
+-- Tests de l'assistant avec sources (migrations 25 et 26) : un morceau de document n'est
 -- visible (et retrouvé par la recherche) que par ceux qui peuvent lire le contenu d'origine.
 -- Prof i1 (cours de 6e publié), élève s1 (6e, inscrit), élève s2 (Terminale)
 -- =====================================================================
@@ -80,6 +80,18 @@ select tests.should_fail($q$update public.doc_sources set title = 'piraté'$q$);
 select tests.should_fail($q$delete from public.doc_chunks$q$);
 reset role;
 
+-- Passage lu mais pas encore traité (embedding vide) : absent de la recherche, même par mots-clés
+insert into public.doc_chunks (source_id, position, content)
+select id, 1, 'fractions fractions fractions en attente' from public.doc_sources where ref_id = :l1;
+select tests.login(:s1); set role authenticated;
+do $$ begin
+  assert not exists (select 1 from public.match_doc_chunks(tests.vec(1), 'fractions attente', 12) where content like '%en attente'),
+         'R17 : un passage sans embedding n''est pas proposé';
+end $$;
+reset role;
+delete from public.doc_chunks where embedding is null;
+update public.doc_sources set next_page = null, attempts = 2 where ref_id = :l1;
+
 -- ---------- Élève de Terminale, non inscrit ----------
 select tests.login(:s2); set role authenticated;
 do $$ begin
@@ -103,6 +115,8 @@ update public.lessons set position = 3 where id = :l2;
 do $$ begin
   assert (select status from public.doc_sources where ref_id = 'a9000000-0000-0000-0000-0000000000d1') = 'pending',
          'R13 : une leçon modifiée repart en indexation';
+  assert (select next_page = 1 and attempts = 0 from public.doc_sources where ref_id = 'a9000000-0000-0000-0000-0000000000d1'),
+         'R18 : elle est relue depuis la première page';
   assert (select status from public.doc_sources where ref_id = 'a9000000-0000-0000-0000-0000000000d2') = 'indexed',
          'R14 : un simple déplacement ne relance pas l''indexation';
 end $$;
