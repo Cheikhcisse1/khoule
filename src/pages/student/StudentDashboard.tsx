@@ -8,6 +8,7 @@ import type { IconName } from '../../lib/icons';
 import type { Announcement, CourseSession } from '../../lib/types';
 import { Card, ErrorBox, PageHeader, Progress, Spinner, StatCard } from '../../components/ui';
 import { DueBadge, SessionItem } from '../../components/CourseBits';
+import { HomeVideos } from '../../components/video/HomeVideos';
 import { Icon } from '../../components/Icon';
 
 interface ProgressRow {
@@ -126,6 +127,8 @@ export function StudentDashboard() {
             </ul>
           ) : <p className="muted">Inscrivez-vous à un cours pour suivre votre progression.</p>}
         </Card>
+
+        <HomeVideos />
 
         <Card title="Annonces" actions={<Link to="/annonces">Toutes →</Link>}>
           {data.announcements.length ? (

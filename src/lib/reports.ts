@@ -1,4 +1,4 @@
-export type ReportKind = 'question' | 'answer' | 'message' | 'lesson' | 'material' | 'library' | 'quiz';
+export type ReportKind = 'question' | 'answer' | 'message' | 'lesson' | 'material' | 'library' | 'quiz' | 'video';
 
 export const REPORT_REASONS: Record<string, string> = {
   inapproprie: 'Contenu choquant ou inapproprié',
@@ -11,5 +11,5 @@ export const REPORT_REASONS: Record<string, string> = {
 
 export const REPORT_KIND: Record<ReportKind, string> = {
   question: 'Question', answer: 'Réponse', message: 'Message', lesson: 'Leçon', material: 'Support de cours',
-  library: 'Document', quiz: 'Quiz',
+  library: 'Document', quiz: 'Quiz', video: 'Vidéo',
 };

@@ -12,6 +12,7 @@ import type { Course } from '../lib/types';
 import { Icon } from '../components/Icon';
 import { Badge, Button, Card, Empty, ErrorBox, RichText, Spinner, Tabs, useAction, usePageTitle, type TabItem } from '../components/ui';
 import { ExercisesPanel, LessonsPanel, MaterialsPanel } from '../components/course/ContentPanels';
+import { VideosPanel } from '../components/course/VideosPanel';
 import { QuizPanel } from '../components/course/QuizPanel';
 import { FavoriteButton } from '../components/Favorite';
 import { SessionsPanel } from '../components/course/SessionsPanel';
@@ -20,7 +21,7 @@ import { DiscussionPanel } from '../components/course/DiscussionPanel';
 import { StudentsPanel } from '../components/course/StudentsPanel';
 import { CourseSettingsPanel } from '../components/course/CourseSettingsPanel';
 
-const TABS = ['lessons', 'materials', 'exercises', 'quiz', 'sessions', 'questions', 'discussion', 'students', 'settings'] as const;
+const TABS = ['lessons', 'videos', 'materials', 'exercises', 'quiz', 'sessions', 'questions', 'discussion', 'students', 'settings'] as const;
 type Tab = typeof TABS[number];
 
 export function CoursePage() {
@@ -74,6 +75,7 @@ export function CoursePage() {
   const staffTabs: TabItem<Tab>[] = [{ id: 'students', icon: 'group', label: 'Élèves' }, { id: 'settings', icon: 'settings', label: 'Paramètres' }];
   const tabs: TabItem<Tab>[] = [
     { id: 'lessons', icon: 'menu_book', label: 'Leçons' },
+    { id: 'videos', icon: 'movie', label: 'Vidéos' },
     { id: 'materials', icon: 'folder_open', label: 'Supports' },
     { id: 'exercises', icon: 'assignment', label: manage ? 'Exercices & devoirs' : 'Exercices' },
     { id: 'quiz', icon: 'quiz', label: 'Quiz' },
@@ -119,6 +121,7 @@ export function CoursePage() {
           <Tabs tabs={tabs} value={tab} onChange={setTab} />
           <div className="tab-panel">
             {tab === 'lessons' && <LessonsPanel {...panelProps} />}
+            {tab === 'videos' && <VideosPanel {...panelProps} />}
             {tab === 'materials' && <MaterialsPanel {...panelProps} />}
             {tab === 'exercises' && <ExercisesPanel {...panelProps} />}
             {tab === 'quiz' && <QuizPanel {...panelProps} />}

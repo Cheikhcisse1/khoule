@@ -6,7 +6,7 @@ import type { DraftQuestion } from './quiz';
 export type AiMode = 'tutor' | 'instructor';
 
 /** Source citée par une réponse : leçon, support de cours ou document de la bibliothèque. */
-export interface AiSource { n: number; source_id: string; kind: 'lesson' | 'material' | 'library'; title: string; page: number | null; course_id: string | null }
+export interface AiSource { n: number; source_id: string; kind: 'lesson' | 'material' | 'library' | 'video'; title: string; page: number | null; course_id: string | null; ref_id?: string }
 
 export interface AiChatReply { answer: string; thread: string; sources: AiSource[]; grounded: boolean; remaining: number | null }
 
@@ -14,8 +14,8 @@ export interface AiChatReply { answer: string; thread: string; sources: AiSource
 export const isReadable = (path: string | null) => /\.(pdf|pptx)$/i.test(path ?? '');
 
 /** Lien vers le contenu cité. */
-export const sourceLink = (s: AiSource) => s.course_id ? `/cours/${s.course_id}` : s.kind === 'library' ? '/documents' : null;
-export const SOURCE_KIND: Record<AiSource['kind'], string> = { lesson: 'Leçon', material: 'Support de cours', library: 'Document' };
+export const sourceLink = (s: AiSource) => s.kind === 'video' ? (s.ref_id ? `/videos/${s.ref_id}` : '/videos') : s.course_id ? `/cours/${s.course_id}` : s.kind === 'library' ? '/documents' : null;
+export const SOURCE_KIND: Record<AiSource['kind'], string> = { lesson: 'Leçon', material: 'Support de cours', library: 'Document', video: 'Vidéo' };
 
 export interface AiCorrection {
   note: number;

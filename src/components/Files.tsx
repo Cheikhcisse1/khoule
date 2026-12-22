@@ -21,8 +21,8 @@ export function FileLinks({ bucket, paths }: { bucket: Bucket; paths: string[] }
 }
 
 /** Sélecteur de fichiers (glisser-déposer ou parcourir). */
-export function FilePicker({ files, onChange, multiple = true, accept }:
-  { files: File[]; onChange: (f: File[]) => void; multiple?: boolean; accept?: string }) {
+export function FilePicker({ files, onChange, multiple = true, accept, hint }:
+  { files: File[]; onChange: (f: File[]) => void; multiple?: boolean; accept?: string; hint?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const add = (list: FileList | null) => {
@@ -39,7 +39,7 @@ export function FilePicker({ files, onChange, multiple = true, accept }:
         onClick={() => input.current?.click()} role="button" tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.current?.click(); } }}>
         <Icon name="upload_file" /> Glissez un fichier ici ou <u>parcourez</u>
-        <small className="muted">PDF, images, documents{accept?.includes('video') ? ', vidéos' : ''}</small>
+        <small className="muted">{hint ?? `PDF, images, documents${accept?.includes('video') ? ', vidéos' : ''}`}</small>
         <input ref={input} type="file" hidden multiple={multiple} accept={accept}
           onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
       </div>

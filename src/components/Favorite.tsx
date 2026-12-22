@@ -4,7 +4,7 @@ import { must, supabase } from '../lib/supabase';
 import { Icon } from './Icon';
 import { useAction } from './ui';
 
-export type FavoriteKind = 'course' | 'lesson' | 'material' | 'library' | 'quiz';
+export type FavoriteKind = 'course' | 'lesson' | 'material' | 'library' | 'quiz' | 'video';
 
 // Liste partagée par toutes les étoiles de la page : une seule requête, pas une par ligne.
 let owner = '';

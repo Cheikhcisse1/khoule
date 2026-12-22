@@ -65,6 +65,8 @@ export function PrivacyPage() {
             par une vérification en deux étapes.</li>
           <li><strong>Vos favoris</strong> ne sont affichés qu’à vous. Votre page « Mon activité récente » est construite à partir de votre travail
             (leçons, devoirs, quiz, questions) : aucun suivi supplémentaire n’est enregistré pour l’afficher.</li>
+          <li><strong>L’historique de vos vidéos</strong> (position de lecture, temps regardé) n’est visible que de vous. Les intervenants et
+            l’administration ne voient que des totaux par vidéo, sans nom. Vous pouvez l’effacer dans « Cours vidéo », « Mon suivi ».</li>
           <li><strong>Un signalement</strong> n’est lu que par l’administration ; ni l’auteur du contenu ni l’intervenant n’en sont informés.</li>
         </ul>
         <p>Ces règles sont appliquées directement par la base de données (« Row Level Security ») et vérifiées par des tests automatiques.</p>
@@ -100,7 +102,9 @@ export function PrivacyPage() {
           <li><strong>Polices et icônes</strong> : fournies par le site lui-même, sans appel à Google.</li>
           <li><strong>Vérification des mots de passe</strong> : à l’inscription, seuls les 5 premiers caractères d’une empreinte du mot de passe
             sont envoyés au service Pwned Passwords pour refuser les mots de passe déjà piratés ; le mot de passe lui-même ne quitte jamais votre appareil.</li>
-          <li><strong>Vidéos</strong> : les vidéos YouTube intégrées utilisent le mode « sans cookie ».</li>
+          <li><strong>Vidéos</strong> : les vidéos YouTube intégrées utilisent le mode « sans cookie ». Le lecteur n’est chargé qu’après avoir appuyé sur Lecture,
+            mais les miniatures viennent des serveurs de Google, qui reçoivent donc votre adresse IP. Les vidéos envoyées par les intervenants sont
+            hébergées chez notre hébergeur, dans un espace privé.</li>
         </ul>
 
         <h2>8. Vos droits</h2>

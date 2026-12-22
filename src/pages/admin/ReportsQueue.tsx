@@ -18,7 +18,7 @@ const SELECT = 'id, kind, ref_id, reason, details, excerpt, status, created_at, 
 
 /** Un message sans cours est un message privé : l'administration le supprime (le masquer n'aurait pas d'effet). */
 const isPrivate = (r: Report) => r.kind === 'message' && !r.course;
-const canHide = (r: Report) => ['question', 'answer', 'message', 'lesson', 'quiz'].includes(r.kind) && !isPrivate(r);
+const canHide = (r: Report) => ['question', 'answer', 'message', 'lesson', 'quiz', 'video'].includes(r.kind) && !isPrivate(r);
 
 export function ReportsQueue() {
   const [handled, setHandled] = useState(false);
@@ -41,6 +41,7 @@ export function ReportsQueue() {
       case 'question': return `/questions/${r.ref_id}`;
       case 'answer': return data.questionOf.has(r.ref_id) ? `/questions/${data.questionOf.get(r.ref_id)}` : null;
       case 'quiz': return `/quiz/${r.ref_id}`;
+      case 'video': return `/videos/${r.ref_id}`;
       case 'library': return '/documents';
       case 'message': return r.course && `/cours/${r.course.id}?onglet=discussion`;
       default: return r.course && `/cours/${r.course.id}?onglet=${r.kind === 'lesson' ? 'lessons' : 'materials'}`;
@@ -51,6 +52,7 @@ export function ReportsQueue() {
 
   const hide = (r: Report) => run(async () => {
     if (r.kind === 'quiz') must(await supabase.rpc('publish_quiz', { p_quiz: r.ref_id, p_published: false }));
+    else if (r.kind === 'video') must(await supabase.from('videos').update({ status: 'archived' }).eq('id', r.ref_id));
     else if (r.kind === 'lesson') must(await supabase.from('lessons').update({ published: false }).eq('id', r.ref_id));
     else must(await supabase.from(`${r.kind}s`).update({ is_hidden: true }).eq('id', r.ref_id));
     await setStatus(r, 'resolved'); await reload();

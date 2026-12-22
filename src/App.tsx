@@ -42,6 +42,10 @@ const SearchPage = lazy(() => import('./pages/SearchPage').then((m) => ({ defaul
 const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const InstructorPublicPage = lazy(() => import('./pages/InstructorPublicPage').then((m) => ({ default: m.InstructorPublicPage })));
 const LibraryPage = lazy(() => import('./pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
+const VideosPage = lazy(() => import('./pages/videos/VideosPage').then((m) => ({ default: m.VideosPage })));
+const VideoPage = lazy(() => import('./pages/videos/VideoPage').then((m) => ({ default: m.VideoPage })));
+const VideoFormPage = lazy(() => import('./pages/videos/VideoFormPage').then((m) => ({ default: m.VideoFormPage })));
+const PathPage = lazy(() => import('./pages/videos/Paths').then((m) => ({ default: m.PathPage })));
 const QuizPage = lazy(() => import('./pages/QuizPage').then((m) => ({ default: m.QuizPage })));
 const FavoritesPage = lazy(() => import('./pages/FavoritesPage').then((m) => ({ default: m.FavoritesPage })));
 const AssistantPage = lazy(() => import('./pages/AssistantPage').then((m) => ({ default: m.AssistantPage })));
@@ -124,6 +128,11 @@ export default function App() {
         <Route path="/messages" element={<MessagesPage />} />
         <Route path="/annonces" element={<AnnouncementsPage />} />
         <Route path="/documents" element={<LibraryPage />} />
+        <Route path="/videos" element={<VideosPage />} />
+        <Route path="/videos/nouvelle" element={<VideoFormPage />} />
+        <Route path="/videos/parcours/:id" element={<PathPage />} />
+        <Route path="/videos/:id" element={<VideoPage />} />
+        <Route path="/videos/:id/modifier" element={<VideoFormPage />} />
         <Route path="/ecole" element={<SchoolSpace />} />
         <Route path="/admin/ecoles" element={<RequireRole roles={['admin']}><AdminSchools /></RequireRole>} />
         <Route path="/assistant" element={<RequireRole roles={['student', 'instructor', 'admin']}><AssistantPage /></RequireRole>} />
