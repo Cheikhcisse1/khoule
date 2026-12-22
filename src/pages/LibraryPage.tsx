@@ -7,6 +7,8 @@ import { useLoad, useRefData } from '../lib/hooks';
 import { fileSize, formatDate, fullName } from '../lib/format';
 import { openFile, removeFile, uploadFile } from '../lib/storage';
 import type { PersonName } from '../lib/types';
+import { Icon } from '../components/Icon';
+import type { IconName } from '../lib/icons';
 import {
   Badge, Button, Card, ConfirmButton, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useAction, useToast,
 } from '../components/ui';
@@ -15,13 +17,13 @@ import { indexSoon, isReadable } from '../lib/ai';
 import { FavoriteButton } from '../components/Favorite';
 import { ReportButton } from '../components/Report';
 
-export const DOC_KINDS: Record<string, { label: string; icon: string }> = {
-  annale: { label: 'Annale / sujet d’examen', icon: '📜' },
-  corrige: { label: 'Corrigé', icon: '✅' },
-  cours: { label: 'Cours', icon: '📘' },
-  exercices: { label: 'Exercices', icon: '✏️' },
-  fiche: { label: 'Fiche de révision', icon: '🗒️' },
-  autre: { label: 'Autre', icon: '📄' },
+export const DOC_KINDS: Record<string, { label: string; icon: IconName }> = {
+  annale: { label: 'Annale / sujet d’examen', icon: 'history_edu' },
+  corrige: { label: 'Corrigé', icon: 'task_alt' },
+  cours: { label: 'Cours', icon: 'menu_book' },
+  exercices: { label: 'Exercices', icon: 'edit' },
+  fiche: { label: 'Fiche de révision', icon: 'sticky_note_2' },
+  autre: { label: 'Autre', icon: 'description' },
 };
 
 interface LibraryDoc {
@@ -102,7 +104,7 @@ export function LibraryPage() {
           : role === 'admin' ? 'Tous les documents de la plateforme, toutes classes confondues.'
           : leader ? 'Documents des classes de votre établissement.'
           : 'Déposez des annales, corrigés, fiches et exercices pour les classes qui vous sont affectées.'}
-        actions={canUpload && <Button onClick={() => setUploading(true)}>📤 Déposer un document</Button>} />
+        actions={canUpload && <Button onClick={() => setUploading(true)}><Icon name="upload_file" /> Déposer un document</Button>} />
 
       {role === 'instructor' && !canUpload && !leader && (
         <div className="alert alert-info">Vous pourrez déposer des documents dès que l’administration vous aura affecté une classe et une matière.</div>
@@ -128,7 +130,7 @@ export function LibraryPage() {
       </div>
 
       {list.length === 0 ? (
-        <Card><Empty icon="📚" title="Aucun document pour le moment">
+        <Card><Empty icon="menu_book" title="Aucun document pour le moment">
           {canUpload ? 'Cliquez sur « Déposer un document » pour partager une annale ou une fiche.' : 'Les intervenants y déposeront annales, corrigés et fiches de révision.'}
         </Empty></Card>
       ) : (
@@ -136,7 +138,7 @@ export function LibraryPage() {
           {list.map((d) => (
             <li key={d.id}>
               <button className="material" onClick={() => open(d)}>
-                <span className="material-icon" aria-hidden>{DOC_KINDS[d.kind]?.icon ?? '📄'}</span>
+                <span className="material-icon"><Icon name={DOC_KINDS[d.kind]?.icon ?? 'description'} /></span>
                 <span>
                   <strong>{d.title}{d.year ? ` (${d.year})` : ''}</strong>
                   <small className="muted">
@@ -148,14 +150,14 @@ export function LibraryPage() {
                 </span>
               </button>
               {isReadable(d.file_path) && (
-                <Link className="btn btn-ghost" to={`/assistant?doc=library:${d.id}`} title="Interroger ce document avec l’assistant">🤖</Link>
+                <Link className="btn btn-ghost" to={`/assistant?doc=library:${d.id}`} title="Interroger ce document avec l’assistant" aria-label="Interroger ce document avec l’assistant"><Icon name="smart_toy" /></Link>
               )}
               <FavoriteButton kind="library" id={d.id} title={d.title} />
               <ReportButton kind="library" id={d.id} authorId={d.uploaded_by} icon />
               {(role === 'admin' || d.uploaded_by === profile!.id) && (
                 <>
-                  <Button variant="ghost" onClick={() => setEditing(d)} aria-label="Modifier">✏️</Button>
-                  <ConfirmButton variant="ghost" message={`Supprimer « ${d.title} » ?`} onConfirm={() => void remove(d)} aria-label="Supprimer">🗑️</ConfirmButton>
+                  <Button variant="ghost" onClick={() => setEditing(d)} aria-label="Modifier"><Icon name="edit" /></Button>
+                  <ConfirmButton variant="ghost" message={`Supprimer « ${d.title} » ?`} onConfirm={() => void remove(d)} aria-label="Supprimer"><Icon name="delete" /></ConfirmButton>
                 </>
               )}
             </li>
@@ -233,7 +235,7 @@ function UploadModal({ pairs, userId, onClose, onDone }:
           </Field>
           <Field label="Type de document">
             <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
-              {Object.entries(DOC_KINDS).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.label}</option>)}
+              {Object.entries(DOC_KINDS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
           </Field>
           <Field label="Année" hint="Ex. : 2024 pour une annale du BFEM ou du Bac 2024">
@@ -309,7 +311,7 @@ function EditDocModal({ doc, pairs, onClose, onDone }:
           </Field>
           <Field label="Type de document">
             <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
-              {Object.entries(DOC_KINDS).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.label}</option>)}
+              {Object.entries(DOC_KINDS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
           </Field>
           <Field label="Année">

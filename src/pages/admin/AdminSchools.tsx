@@ -4,6 +4,7 @@ import { useLoad } from '../../lib/hooks';
 import { fullName } from '../../lib/format';
 import { SCHOOL_KINDS, STAFF_TITLES } from '../../lib/schools';
 import type { School, SchoolStaff } from '../../lib/types';
+import { Icon } from '../../components/Icon';
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useAction } from '../../components/ui';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
@@ -93,7 +94,7 @@ export function AdminSchools() {
           </form>
         </Card>
         <section className="stack">
-          {data.length === 0 && <Card><Empty icon="🏫" title="Aucun établissement pour l’instant" /></Card>}
+          {data.length === 0 && <Card><Empty icon="apartment" title="Aucun établissement pour l’instant" /></Card>}
           {data.map((s) => <SchoolCard key={s.id} school={s} onChange={reload} />)}
         </section>
       </div>
@@ -131,11 +132,9 @@ function SchoolCard({ school, onChange }: { school: Row; onChange: () => Promise
   };
 
   return (
-    <Card title={<>🏫 {school.name}</>} actions={
+    <Card title={<><Icon name="apartment" /> {school.name}</>} actions={
       <ConfirmButton variant="ghost" message={`Supprimer « ${school.name} » ? Ses cours d’école seront supprimés et ses élèves détachés.`}
-        onConfirm={() => void run(async () => { must(await supabase.from('schools').delete().eq('id', school.id)); await onChange(); }, 'Établissement supprimé.')}>
-        🗑️
-      </ConfirmButton>
+        onConfirm={() => void run(async () => { must(await supabase.from('schools').delete().eq('id', school.id)); await onChange(); }, 'Établissement supprimé.')} aria-label="Supprimer" title="Supprimer"><Icon name="delete" /></ConfirmButton>
     }>
       <p className="small muted">
         <Badge>{SCHOOL_KINDS[school.kind]}</Badge> {school.city ?? ''} · {school.students?.[0]?.count ?? 0} élève(s) rattaché(s)
@@ -173,7 +172,7 @@ function SchoolCard({ school, onChange }: { school: Row; onChange: () => Promise
       <p className="small muted">Pour une personne qui a déjà un compte Khoulé. Elle verra « Mon école » dans son menu.</p>
 
       <details className="create-account">
-        <summary><strong>➕ Créer le compte du responsable</strong> (il n’a pas encore de compte)</summary>
+        <summary><strong><Icon name="person_add" /> Créer le compte du responsable</strong> (il n’a pas encore de compte)</summary>
         <form className="form" onSubmit={createAccount}>
           <div className="grid-2">
             <Field label="Prénom" required><input value={nf.first_name} onChange={(e) => setNf({ ...nf, first_name: e.target.value })} required /></Field>

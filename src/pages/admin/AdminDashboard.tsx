@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
+import { Icon } from '../../components/Icon';
+import type { IconName } from '../../lib/icons';
 import { BarList, Button, Card, ErrorBox, PageHeader, Spinner, StatCard, useAction, useToast } from '../../components/ui';
 import { indexContent } from '../../lib/ai';
 
@@ -57,7 +59,7 @@ function AssistantIndexCard() {
   const [left, setLeft] = useState<number | null>(null);
   const waiting = (data ?? []).filter((r) => ['pending', 'indexing', 'error'].includes(r.status)).reduce((n, r) => n + Number(r.sources), 0);
   return (
-    <Card title="🤖 Assistant : contenus lus">
+    <Card title="Assistant : contenus lus">
       <p className="small muted" style={{ marginTop: 0 }}>
         L’assistant répond d’après les leçons, les PDF et les PowerPoint de la plateforme et cite ses sources. Les nouveaux contenus
         sont préparés automatiquement après chaque dépôt.
@@ -96,55 +98,55 @@ export function AdminDashboard() {
       <PageHeader title="Tableau de bord" subtitle="Vue d’ensemble de la plateforme Khoulé Éducation."
         actions={<Button variant="secondary" loading={busy} onClick={() => void run(downloadBackup,
           'Sauvegarde téléchargée. Conservez ce fichier en lieu sûr : il contient des données personnelles.')}>
-          💾 Télécharger une sauvegarde</Button>} />
+          <Icon name="download" /> Télécharger une sauvegarde</Button>} />
       {data.pending_students > 0 && (
         <div className="alert alert-info">
-          <span>🎒 <strong>{data.pending_students}</strong> compte(s) élève en attente de validation.</span>
+          <span><Icon name="group" /> <strong>{data.pending_students}</strong> compte(s) élève en attente de validation.</span>
           <Link to="/admin/utilisateurs" className="btn btn-primary">Valider</Link>
         </div>
       )}
       {data.pending_instructors > 0 && (
         <div className="alert alert-info">
-          <span>🧑‍🏫 <strong>{data.pending_instructors}</strong> candidature(s) d’intervenant en attente.</span>
+          <span><Icon name="co_present" /> <strong>{data.pending_instructors}</strong> candidature(s) d’intervenant en attente.</span>
           <Link to="/admin/utilisateurs" className="btn btn-primary">Examiner</Link>
         </div>
       )}
       {data.reports > 0 && (
         <div className="alert alert-error">
-          <span>🚩 <strong>{data.reports}</strong> signalement(s) à examiner.</span>
+          <span><Icon name="flag" /> <strong>{data.reports}</strong> signalement(s) à examiner.</span>
           <Link to="/admin/moderation?onglet=signalements" className="btn btn-primary">Examiner</Link>
         </div>
       )}
       <div className="stats">
-        <StatCard icon="🎒" label="Élèves actifs" value={data.students} />
-        <StatCard icon="🧑‍🏫" label="Intervenants" value={data.instructors} tone="blue" hint={`${data.pending_instructors} en attente`} />
-        <StatCard icon="📚" label="Cours publiés" value={data.courses_published} tone="gold" hint={`${data.courses_draft} brouillon(s)`} />
-        <StatCard icon="✍️" label="Inscriptions" value={data.enrollments} tone="clay" />
-        <StatCard icon="📅" label="Séances à venir" value={data.upcoming_sessions} />
-        <StatCard icon="📝" label="Devoirs rendus (30 j)" value={data.submissions_30d} tone="blue" />
-        <StatCard icon="✅" label="Copies à corriger" value={data.pending_corrections} tone="gold" />
-        <StatCard icon="❓" label="Questions sans réponse" value={data.questions_open} tone="clay" />
+        <StatCard icon="group" label="Élèves actifs" value={data.students} />
+        <StatCard icon="co_present" label="Intervenants" value={data.instructors} tone="blue" hint={`${data.pending_instructors} en attente`} />
+        <StatCard icon="menu_book" label="Cours publiés" value={data.courses_published} tone="gold" hint={`${data.courses_draft} brouillon(s)`} />
+        <StatCard icon="how_to_reg" label="Inscriptions" value={data.enrollments} tone="clay" />
+        <StatCard icon="calendar_month" label="Séances à venir" value={data.upcoming_sessions} />
+        <StatCard icon="assignment" label="Devoirs rendus (30 j)" value={data.submissions_30d} tone="blue" />
+        <StatCard icon="task_alt" label="Copies à corriger" value={data.pending_corrections} tone="gold" />
+        <StatCard icon="help" label="Questions sans réponse" value={data.questions_open} tone="clay" />
       </div>
 
       <Card title="Accès rapide">
         <div className="quick-grid">
-          {[
-            { to: '/admin/utilisateurs', icon: '🧑‍🏫', title: 'Valider les candidatures', hint: 'Intervenants en attente', count: data.pending_instructors },
-            { to: '/admin/utilisateurs', icon: '👥', title: 'Gérer les comptes', hint: 'Modifier, suspendre, rôles' },
-            { to: '/admin/affectations', icon: '🧩', title: 'Affecter les intervenants', hint: 'Classes et matières' },
-            { to: '/admin/cours', icon: '📚', title: 'Tous les cours', hint: 'Créer, publier, archiver' },
-            { to: '/documents', icon: '📤', title: 'Documents & annales', hint: 'Déposer, consulter, supprimer' },
-            { to: '/intervenant/corrections', icon: '✅', title: 'Corrections & notes', hint: 'Copies à corriger', count: data.pending_corrections },
-            { to: '/questions', icon: '❓', title: 'Questions des élèves', hint: 'Sans réponse', count: data.questions_open },
-            { to: '/calendrier', icon: '📅', title: 'Calendrier', hint: 'Séances de la semaine' },
-            { to: '/admin/annonces', icon: '📢', title: 'Publier une annonce', hint: 'Tous, élèves, une classe…' },
-            { to: '/admin/referentiel', icon: '🏫', title: 'Classes & matières', hint: 'Programme par niveau' },
-            { to: '/admin/moderation', icon: '🛡️', title: 'Modération', hint: 'Signalements, questions, discussions', count: data.reports },
-            { to: '/messages', icon: '💬', title: 'Messagerie', hint: 'Écrire à un membre' },
-            { to: '/recherche', icon: '🔍', title: 'Recherche', hint: 'Cours, matières, intervenants' },
-          ].map((q) => (
+          {([
+            { to: '/admin/utilisateurs', icon: 'co_present', title: 'Valider les candidatures', hint: 'Intervenants en attente', count: data.pending_instructors },
+            { to: '/admin/utilisateurs', icon: 'group', title: 'Gérer les comptes', hint: 'Modifier, suspendre, rôles' },
+            { to: '/admin/affectations', icon: 'assignment_ind', title: 'Affecter les intervenants', hint: 'Classes et matières' },
+            { to: '/admin/cours', icon: 'menu_book', title: 'Tous les cours', hint: 'Créer, publier, archiver' },
+            { to: '/documents', icon: 'upload_file', title: 'Documents & annales', hint: 'Déposer, consulter, supprimer' },
+            { to: '/intervenant/corrections', icon: 'task_alt', title: 'Corrections & notes', hint: 'Copies à corriger', count: data.pending_corrections },
+            { to: '/questions', icon: 'help', title: 'Questions des élèves', hint: 'Sans réponse', count: data.questions_open },
+            { to: '/calendrier', icon: 'calendar_month', title: 'Calendrier', hint: 'Séances de la semaine' },
+            { to: '/admin/annonces', icon: 'campaign', title: 'Publier une annonce', hint: 'Tous, élèves, une classe…' },
+            { to: '/admin/referentiel', icon: 'apartment', title: 'Classes & matières', hint: 'Programme par niveau' },
+            { to: '/admin/moderation', icon: 'shield', title: 'Modération', hint: 'Signalements, questions, discussions', count: data.reports },
+            { to: '/messages', icon: 'chat', title: 'Messagerie', hint: 'Écrire à un membre' },
+            { to: '/recherche', icon: 'search', title: 'Recherche', hint: 'Cours, matières, intervenants' },
+          ] satisfies { to: string; icon: IconName; title: string; hint: string; count?: number }[]).map((q: { to: string; icon: IconName; title: string; hint: string; count?: number }) => (
             <Link key={q.title} to={q.to} className="quick">
-              <span className="quick-icon" aria-hidden>{q.icon}</span>
+              <span className="quick-icon"><Icon name={q.icon} /></span>
               <strong>{q.title}</strong>
               <small>{q.hint}</small>
               {q.count ? <span className="badge badge-warning">{q.count} en attente</span> : null}

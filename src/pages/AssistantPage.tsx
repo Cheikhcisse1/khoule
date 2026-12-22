@@ -135,7 +135,7 @@ export function AssistantPage() {
   return (
     <>
       <PageHeader
-        title={tutor ? '🤖 Coup de pouce' : '🤖 Assistant pédagogique'}
+        title={tutor ? 'Coup de pouce' : 'Assistant pédagogique'}
         subtitle={data.title || (tutor
           ? 'Bloqué sur un exercice ou une leçon ? L’assistant t’aide à avancer, étape par étape, sans faire le travail à ta place.'
           : 'Préparer une séance, créer des exercices corrigés, expliquer une notion autrement.')}
@@ -148,7 +148,7 @@ export function AssistantPage() {
       <section className="chat">
         <div className="chat-scroll">
           {lines.length === 0 && (
-            <Empty icon="💡" title={tutor ? 'Pose ta question' : 'Que voulez-vous préparer ?'}>
+            <Empty icon="lightbulb" title={tutor ? 'Pose ta question' : 'Que voulez-vous préparer ?'}>
               <div className="ai-suggest">
                 {suggestions.map((s) => <button key={s} type="button" className="chip" onClick={() => tutor || !s.endsWith(':') ? send(undefined, s) : setText(s + ' ')}>{s}</button>)}
               </div>

@@ -72,7 +72,7 @@ export function AdminAssignments() {
       <PageHeader title="Affectations" subtitle="Un intervenant ne peut créer des cours que pour les classes et matières qui lui sont affectées." />
       <div className="split">
         <Card title="Affecter un intervenant">
-          {data.instructors.length === 0 ? <Empty icon="🧑‍🏫" title="Aucun intervenant validé" /> : (
+          {data.instructors.length === 0 ? <Empty icon="co_present" title="Aucun intervenant validé" /> : (
             <form className="form" onSubmit={add}>
               <Field label="Intervenant">
                 <select value={selected} onChange={(e) => setParams(e.target.value ? { intervenant: e.target.value } : {})}>
@@ -111,7 +111,7 @@ export function AdminAssignments() {
         </Card>
       </div>
 
-      <Card title="📆 Planning des disponibilités (semaine)">
+      <Card title="Planning des disponibilités (semaine)">
         {data.instructors.length === 0 ? <p className="muted">Aucun intervenant validé.</p> : (
           <div className="table-wrap">
             <table className="planning">
@@ -161,7 +161,7 @@ export function AdminAssignments() {
               </tbody>
             </table>
           </div>
-        ) : <Empty icon="🧩" title="Aucune affectation" />}
+        ) : <Empty icon="assignment_ind" title="Aucune affectation" />}
       </Card>
     </>
   );

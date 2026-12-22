@@ -34,7 +34,7 @@ export function StudentAssignments() {
       {list.length ? (
         <div className="stack">{list.map((w) => <WorkCard key={w.assignment.id} work={w} userId={uid} onChange={reload} />)}</div>
       ) : (
-        <Card><Empty icon={filter === 'todo' ? '🎉' : '📭'} title={
+        <Card><Empty icon={filter === 'todo' ? 'celebration' : 'inbox'} title={
           filter === 'todo' ? 'Aucun devoir à rendre' : filter === 'submitted' ? 'Aucun devoir en attente de correction' : 'Aucun devoir corrigé pour l’instant'} /></Card>
       )}
     </>

@@ -60,7 +60,7 @@ export function SearchPage() {
             </>
           )}
           {data && !data.courses.length && !subjects.length && !instructors.length && (q || subjectId) && (
-            <Card><Empty icon="🔎" title="Aucun résultat">Essayez un autre mot-clé (ex. : « fractions », « Anglais », un nom d’intervenant).</Empty></Card>
+            <Card><Empty icon="search" title="Aucun résultat">Essayez un autre mot-clé (ex. : « fractions », « Anglais », un nom d’intervenant).</Empty></Card>
           )}
         </>
       )}

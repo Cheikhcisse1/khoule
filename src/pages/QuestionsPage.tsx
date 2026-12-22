@@ -4,7 +4,7 @@ import { must, supabase } from '../lib/supabase';
 import { useLoad } from '../lib/hooks';
 import type { Question } from '../lib/types';
 import { Card, Empty, ErrorBox, PageHeader, Spinner, Tabs } from '../components/ui';
-import { QuestionList } from '../components/course/CommunityPanels';
+import { QuestionList } from '../components/course/QuestionsPanel';
 
 type Filter = 'open' | 'mine' | 'all';
 
@@ -41,7 +41,7 @@ export function QuestionsPage() {
       ]} />
       <Card>
         {lists[filter].length ? <QuestionList questions={lists[filter]} showCourse />
-          : <Empty icon="❓" title="Aucune question ici" />}
+          : <Empty icon="help" title="Aucune question ici" />}
       </Card>
     </>
   );

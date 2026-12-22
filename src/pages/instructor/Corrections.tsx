@@ -6,6 +6,7 @@ import { useLoad } from '../../lib/hooks';
 import { uploadFile } from '../../lib/storage';
 import { formatDateTime, fullName, score } from '../../lib/format';
 import type { Correction, Grade, PersonName, Submission } from '../../lib/types';
+import { Icon } from '../../components/Icon';
 import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, RichText, Spinner, Tabs, useAction } from '../../components/ui';
 import { FileLinks, FilePicker } from '../../components/Files';
 import { correctionText, preCorrect } from '../../lib/ai';
@@ -65,7 +66,7 @@ export function Corrections() {
           </table>
         </div>
       ) : (
-        <Card><Empty icon={tab === 'submitted' ? '🎉' : '📭'} title={tab === 'submitted' ? 'Aucune copie en attente' : 'Aucune copie corrigée'} /></Card>
+        <Card><Empty icon={tab === 'submitted' ? 'celebration' : 'inbox'} title={tab === 'submitted' ? 'Aucune copie en attente' : 'Aucune copie corrigée'} /></Card>
       )}
       {current && <GradeModal row={current} userId={uid} onClose={() => setCurrent(null)} onSaved={reload} />}
     </>
@@ -131,7 +132,7 @@ function GradeModal({ row, userId, onClose, onSaved }: { row: Row; userId: strin
           </section>
           <form className="form" onSubmit={save}>
             <div className="ai-box">
-              <Button type="button" variant="secondary" loading={ai.busy} onClick={runAi}>🖍️ Pré-corriger avec Stylo Rouge</Button>
+              <Button type="button" variant="secondary" loading={ai.busy} onClick={runAi}><Icon name="edit_note" /> Pré-corriger avec Stylo Rouge</Button>
               <span className="small muted">{aiNote ?? 'L’IA lit la consigne, le texte (nom et coordonnées masqués) et les photos de la copie, puis propose une note et des commentaires. Les photos sont transmises telles quelles au service d’IA : évitez de la lancer si une photo montre le visage de l’élève. Rien n’est envoyé à l’élève sans votre validation.'}</span>
             </div>
             <Field label={`Note sur ${max}`} required>

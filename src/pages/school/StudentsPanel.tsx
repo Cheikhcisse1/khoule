@@ -1,0 +1,70 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { must, supabase } from '../../lib/supabase';
+import { fullName } from '../../lib/format';
+import { SCHOOL_STATUS } from '../../lib/schools';
+import type { SchoolProgram, SchoolStaff } from '../../lib/types';
+import { Badge, Button, Card, ConfirmButton, Empty, Tabs, useAction } from '../../components/ui';
+import type { SchoolStudent } from './shared';
+
+export function StudentsPanel({ st, students, cls, programs, onChange, onFollow }:
+  { st: SchoolStaff; students: SchoolStudent[]; cls: (id: number | null) => { code: string; name: string } | undefined;
+    programs: SchoolProgram[]; onChange: () => Promise<void>; onFollow: (s: SchoolStudent) => void }) {
+  const { run } = useAction();
+  const [filter, setFilter] = useState<'pending' | 'approved' | 'rejected'>('pending');
+  const list = students.filter((s) => s.school_status === filter);
+
+  const review = (s: SchoolStudent, ok: boolean) => run(async () => {
+    must(await supabase.rpc('school_review_student', { p_student: s.profile_id, p_approve: ok }));
+    await onChange();
+  }, ok ? `${fullName(s.profile)} est validé(e) : il ou elle accède aux cours de l’école.` : 'Demande refusée.');
+
+  return (
+    <>
+      <Tabs value={filter} onChange={setFilter} tabs={[
+        { id: 'pending', label: 'À valider', count: students.filter((s) => s.school_status === 'pending').length },
+        { id: 'approved', label: 'Validés', count: students.filter((s) => s.school_status === 'approved').length },
+        { id: 'rejected', label: 'Refusés' },
+      ]} />
+      {list.length ? (
+        <div className="stack">
+          {list.map((s) => (
+            <Card key={s.profile_id}>
+              <div className="list-row">
+                <div>
+                  <strong>{fullName(s.profile)}</strong> <Badge>{cls(s.class_id)?.name ?? '—'}</Badge>{' '}
+                  {s.program_id && <><Badge tone="info">{programs.find((pr) => pr.id === s.program_id)?.name ?? 'Filière'}</Badge>{' '}</>}
+                  <Badge tone={s.school_status === 'approved' ? 'success' : s.school_status === 'pending' ? 'warning' : 'neutral'}>{SCHOOL_STATUS[s.school_status ?? 'pending']}</Badge>
+                  {s.profile.status === 'pending' && <span className="small muted"> · compte en attente (votre validation l’active)</span>}
+                </div>
+                <div className="row">
+                  {s.school_status !== 'approved' && <Button onClick={() => void review(s, true)}>Valider</Button>}
+                  {s.school_status === 'pending' && <Button variant="ghost" onClick={() => void review(s, false)}>Refuser</Button>}
+                  {s.school_status === 'approved' && <Button variant="secondary" onClick={() => onFollow(s)}>Suivi</Button>}
+                  {s.school_status === 'approved' && <Link className="btn btn-ghost" to={`/messages?avec=${s.profile_id}`}>Écrire</Link>}
+                  {s.school_status === 'approved' && (
+                    <ConfirmButton variant="ghost" message={`Retirer ${fullName(s.profile)} de l’établissement ? (son compte reste actif)`}
+                      onConfirm={() => void run(async () => {
+                        must(await supabase.rpc('school_remove_student', { p_student: s.profile_id })); await onChange();
+                      }, 'Élève retiré de l’établissement.')}>Retirer</ConfirmButton>
+                  )}
+                </div>
+              </div>
+              <details className="small">
+                <summary>Fiche</summary>
+                <p>Né(e) en {s.birth_year ?? '—'} · Tél. {s.phone ?? '—'}</p>
+                <p>Parent / tuteur : {s.guardian_name ?? '—'} {s.guardian_relation ? `(${s.guardian_relation})` : ''} · {s.guardian_phone ?? '—'} · {s.guardian_email ?? '—'}
+                  {s.guardian_consent && ' · accord donné'}</p>
+              </details>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <Card><Empty icon="group" title={filter === 'pending' ? 'Aucune inscription à valider' : 'Aucun élève'}>
+          {filter === 'pending' && 'Les élèves choisissent votre établissement à l’inscription ; ils apparaissent ici.'}
+        </Empty></Card>
+      )}
+      {st.scope === 'classes' && <p className="small muted">Vous voyez uniquement les élèves des classes qui vous sont confiées.</p>}
+    </>
+  );
+}

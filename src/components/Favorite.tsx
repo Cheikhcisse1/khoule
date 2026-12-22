@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { must, supabase } from '../lib/supabase';
+import { Icon } from './Icon';
 import { useAction } from './ui';
 
 export type FavoriteKind = 'course' | 'lesson' | 'material' | 'library' | 'quiz';
@@ -46,7 +47,7 @@ export function FavoriteButton({ kind, id, title, withLabel, onChange }:
   return (
     <button type="button" className={`btn btn-ghost fav ${on ? 'on' : ''}`} disabled={busy} aria-pressed={on}
       aria-label={`${label} : ${title}`} title={label} onClick={() => void toggle()}>
-      <span aria-hidden>{on ? '★' : '☆'}</span>{withLabel && (on ? ' Favori' : ' Favoris')}
+      <Icon name="star" filled={on} />{withLabel && (on ? ' Favori' : ' Favoris')}
     </button>
   );
 }

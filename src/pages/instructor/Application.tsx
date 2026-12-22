@@ -31,7 +31,7 @@ export function Application() {
         ) : (
           <div className="alert alert-info">
             <div>
-              <strong>Merci {profile?.first_name}, votre candidature est en cours d’examen ⏳</strong>
+              <strong>Merci {profile?.first_name}, votre candidature est en cours d’examen</strong>
               <p>Complétez votre profil pour aider l’administration à vous affecter aux bonnes classes et matières.
                 Vous recevrez une notification dès la validation.</p>
             </div>
@@ -41,7 +41,7 @@ export function Application() {
           <InstructorProfileForm />
         </Card>
         {profile && (
-          <Card title="📆 Mes disponibilités dans la semaine">
+          <Card title="Mes disponibilités dans la semaine">
             <p className="small muted">Indiquez les jours et heures où vous pouvez donner cours (en salle ou en ligne).</p>
             <AvailabilityEditor instructorId={profile.id} />
           </Card>

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { must, supabase } from '../lib/supabase';
 import { useLoad, useRefData } from '../lib/hooks';
+import { Icon } from './Icon';
 import { Button, Field, Modal, Spinner, useAction } from './ui';
 
 /**
@@ -44,12 +45,12 @@ export function LiveControl({ sessions, onEnded }: { sessions: LiveSession[]; on
               {new Date(s.ends_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dakar' })}</span>
           </div>
           <div className="row">
-            {s.live_url && <a href={s.live_url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">🎥 Revenir dans la salle</a>}
+            {s.live_url && <a href={s.live_url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary"><Icon name="videocam" /> Revenir dans la salle</a>}
             <Button variant="danger" loading={busy} onClick={() => {
               if (!window.confirm('Terminer le cours en direct maintenant ? Les élèves ne verront plus le bouton « Rejoindre ».')) return;
               void run(async () => { await endLiveSession(s); onEnded(); },
                 'Direct terminé. Pensez à quitter aussi la salle de visio (bouton raccrocher).');
-            }}>⏹ Terminer le direct</Button>
+            }}><Icon name="stop_circle" /> Terminer le direct</Button>
           </div>
         </div>
       ))}
@@ -80,12 +81,12 @@ interface Pair { class_id: number; subject_id: number }
  * Démarre un cours en visio immédiatement : choisit (ou crée) le cours, programme une séance
  * qui commence maintenant, notifie les élèves et ouvre la salle de visioconférence.
  */
-export function LiveNowButton({ courseId, label = '🔴 Démarrer un cours en direct', onStarted }:
+export function LiveNowButton({ courseId, label = 'Démarrer un cours en direct', onStarted }:
   { courseId?: string; label?: string; onStarted?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button className="btn-live" onClick={() => setOpen(true)}>{label}</Button>
+      <Button className="btn-live" onClick={() => setOpen(true)}><Icon name="sensors" /> {label}</Button>
       {open && <LiveNowModal courseId={courseId} onClose={() => setOpen(false)} onStarted={onStarted} />}
     </>
   );
@@ -154,7 +155,7 @@ function LiveNowModal({ courseId, onClose, onStarted }: { courseId?: string; onC
   };
 
   return (
-    <Modal open onClose={onClose} title="🔴 Démarrer un cours en direct" wide>
+    <Modal open onClose={onClose} title="Démarrer un cours en direct" wide>
       <form className="form" onSubmit={start}>
         {!courseId && (
           <Field label="Cours">
@@ -195,9 +196,9 @@ function LiveNowModal({ courseId, onClose, onStarted }: { courseId?: string; onC
         <Field label="Outil de visioconférence">
           <div className="segmented">
             <button type="button" className={f.provider === 'jitsi' ? 'on' : ''} onClick={() => setF({ ...f, provider: 'jitsi' })}>
-              🎥 Jitsi (automatique, gratuit)</button>
+              <Icon name="videocam" /> Jitsi (automatique, gratuit)</button>
             <button type="button" className={f.provider === 'own' ? 'on' : ''} onClick={() => setF({ ...f, provider: 'own' })}>
-              🔗 Mon lien (Meet, Zoom…)</button>
+              <Icon name="link" /> Mon lien (Meet, Zoom…)</button>
           </div>
         </Field>
         {f.provider === 'own' && (

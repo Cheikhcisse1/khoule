@@ -57,7 +57,7 @@ export function ProfilePage() {
       {profile.role === 'instructor' && <Card title="Profil d’intervenant"><InstructorProfileForm /></Card>}
       {(profile.role === 'instructor' || profile.role === 'admin') && (
         <section id="disponibilites">
-          <Card title="📆 Mes disponibilités">
+          <Card title="Mes disponibilités">
             <p className="small muted">Les cours peuvent avoir lieu toute la semaine. Indiquez vos créneaux libres :
               l’administration s’en sert pour vous affecter, et vos séances sont vérifiées par rapport à ces créneaux.</p>
             <AvailabilityEditor instructorId={profile.id} />
@@ -65,7 +65,7 @@ export function ProfilePage() {
         </section>
       )}
       {(profile.role === 'admin' || profile.role === 'instructor') && (
-        <Card title="🔐 Vérification en deux étapes"><MfaSettings /></Card>
+        <Card title="Vérification en deux étapes"><MfaSettings /></Card>
       )}
       <Card title="Sécurité">
         <form className="form" onSubmit={changePassword}>

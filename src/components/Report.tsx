@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { must, supabase } from '../lib/supabase';
 import { REPORT_REASONS, type ReportKind } from '../lib/reports';
+import { Icon } from './Icon';
 import { Button, Field, Modal, useAction } from './ui';
 
 /** « Signaler » : envoie le contenu à l'administration. Ni son auteur ni l'intervenant n'en sont informés. */
@@ -27,7 +28,7 @@ export function ReportButton({ kind, id, authorId, icon }: { kind: ReportKind; i
   return (
     <>
       {icon
-        ? <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)} aria-label="Signaler ce contenu" title="Signaler">🚩</button>
+        ? <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)} aria-label="Signaler ce contenu" title="Signaler"><Icon name="flag" /></button>
         : <button type="button" className="link small" onClick={() => setOpen(true)}>Signaler</button>}
       <Modal open={open} onClose={() => setOpen(false)} title="Signaler ce contenu">
         <form className="form" onSubmit={send}>

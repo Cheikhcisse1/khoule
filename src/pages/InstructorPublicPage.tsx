@@ -5,7 +5,8 @@ import { useLoad } from '../lib/hooks';
 import { fetchCourses } from '../lib/queries';
 import { INSTRUCTOR_TYPES, fullName } from '../lib/format';
 import type { Instructor, Profile } from '../lib/types';
-import { Avatar, Badge, Card, Empty, ErrorBox, RichText, Spinner } from '../components/ui';
+import { Icon } from '../components/Icon';
+import { Avatar, Badge, Card, Empty, ErrorBox, RichText, Spinner, usePageTitle } from '../components/ui';
 import { CourseCard } from '../components/CourseBits';
 
 export function InstructorPublicPage() {
@@ -21,10 +22,11 @@ export function InstructorPublicPage() {
     return { p: p as Profile | null, i: i as Instructor | null, courses: courses.filter((c) => c.status === 'published'),
       subjects: subjects as unknown as { subject: { name: string; color: string } }[] };
   }, [id]);
+  usePageTitle(data?.p ? fullName(data.p) : undefined);
 
   if (loading) return <Spinner />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
-  if (!data?.p) return <Card><Empty icon="🔒" title="Profil introuvable" /></Card>;
+  if (!data?.p) return <Card><Empty icon="lock" title="Profil introuvable" /></Card>;
 
   return (
     <div className="narrow-page">
@@ -35,7 +37,7 @@ export function InstructorPublicPage() {
             <h1 className="qa-title">{fullName(data.p)}</h1>
             {data.i && <span className="muted">{INSTRUCTOR_TYPES[data.i.instructor_type]}{data.i.specialty ? ` · ${data.i.specialty}` : ''}</span>}
           </div>
-          {me?.id !== data.p.id && <Link to={`/messages?avec=${data.p.id}`} className="btn btn-secondary">💬 Écrire</Link>}
+          {me?.id !== data.p.id && <Link to={`/messages?avec=${data.p.id}`} className="btn btn-secondary"><Icon name="chat" /> Écrire</Link>}
         </div>
         {data.i?.bio && <RichText text={data.i.bio} />}
         <div className="chips">{data.subjects.map((s) => <Badge key={s.subject.name} color={s.subject.color}>{s.subject.name}</Badge>)}</div>

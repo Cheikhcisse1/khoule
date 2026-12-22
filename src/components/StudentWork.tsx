@@ -4,6 +4,7 @@ import { must, supabase } from '../lib/supabase';
 import { uploadFile } from '../lib/storage';
 import { formatDateTime, isPast, score } from '../lib/format';
 import type { StudentWork } from '../lib/queries';
+import { Icon } from './Icon';
 import { Badge, Button, Field, Modal, RichText, useAction } from './ui';
 import { FileLinks, FilePicker } from './Files';
 import { DueBadge } from './CourseBits';
@@ -21,7 +22,7 @@ export function WorkCard({ work, userId, onChange, showCourse = true }:
     <article className="work">
       <header className="work-head">
         <div>
-          <h3>{ex?.kind === 'evaluation' ? '🧪 ' : '📝 '}{ex?.title}</h3>
+          <h3><Icon name={ex?.kind === 'evaluation' ? 'fact_check' : 'assignment'} /> {ex?.title}</h3>
           {showCourse && a.course && <Link to={`/cours/${a.course.id}`} className="small">{a.course.title}</Link>}
         </div>
         <div className="work-badges">
@@ -46,7 +47,7 @@ export function WorkCard({ work, userId, onChange, showCourse = true }:
       )}
       {correction && (
         <div className="work-block correction">
-          <strong className="small">✅ Correction de l’intervenant</strong>
+          <strong className="small"><Icon name="task_alt" /> Correction de l’intervenant</strong>
           <RichText text={correction.feedback} />
           {correction.file_path && <FileLinks bucket="corrections" paths={[correction.file_path]} />}
         </div>
@@ -54,7 +55,7 @@ export function WorkCard({ work, userId, onChange, showCourse = true }:
 
       {!locked && (
         <div className="work-actions">
-          <Link className="btn btn-ghost" to={`/assistant?devoir=${a.id}`}>🤖 Coup de pouce</Link>
+          <Link className="btn btn-ghost" to={`/assistant?devoir=${a.id}`}><Icon name="smart_toy" /> Coup de pouce</Link>
           {closed && !submission ? (
             <span className="muted small">La date limite est dépassée.</span>
           ) : (

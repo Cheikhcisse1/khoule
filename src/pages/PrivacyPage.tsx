@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { usePageTitle } from '../components/ui';
 import { Link } from 'react-router';
 import { Logo } from '../components/Logo';
 
@@ -7,10 +7,7 @@ import { Logo } from '../components/Logo';
 const UPDATED = '22 décembre 2026';
 
 export function PrivacyPage() {
-  useEffect(() => {
-    document.title = 'Confidentialité et protection des mineurs · Khoulé Éducation';
-    return () => { document.title = 'Khoulé Éducation'; };
-  }, []);
+  usePageTitle('Confidentialité et protection des mineurs');
 
   return (
     <div className="legal">

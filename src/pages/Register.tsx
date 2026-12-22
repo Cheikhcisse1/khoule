@@ -80,7 +80,7 @@ export function Register() {
 
   if (done) {
     return (
-      <AuthShell title="Vérifiez votre boîte e-mail 📬">
+      <AuthShell title="Vérifiez votre boîte e-mail">
         <p>Un lien de confirmation a été envoyé à <strong>{f.email}</strong>. Cliquez dessus pour activer votre compte.</p>
         {kind === 'intervenant' && (
           <p className="muted">Votre candidature sera ensuite examinée par l’administration.</p>

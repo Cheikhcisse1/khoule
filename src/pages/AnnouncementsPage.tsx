@@ -2,6 +2,7 @@ import { must, supabase } from '../lib/supabase';
 import { useLoad } from '../lib/hooks';
 import { formatDate } from '../lib/format';
 import type { Announcement } from '../lib/types';
+import { Icon } from '../components/Icon';
 import { Card, Empty, ErrorBox, PageHeader, RichText, Spinner } from '../components/ui';
 
 export function AnnouncementsPage() {
@@ -14,8 +15,8 @@ export function AnnouncementsPage() {
   return (
     <div className="narrow-page">
       <PageHeader title="Annonces" subtitle="Informations de l’équipe Khoulé Éducation." />
-      {data.length === 0 ? <Card><Empty icon="📢" title="Aucune annonce" /></Card> : data.map((a) => (
-        <Card key={a.id} className={a.pinned ? 'pinned' : ''} title={<>{a.pinned && '📌 '}{a.title}</>}>
+      {data.length === 0 ? <Card><Empty icon="campaign" title="Aucune annonce" /></Card> : data.map((a) => (
+        <Card key={a.id} className={a.pinned ? 'pinned' : ''} title={<>{a.pinned && <Icon name="push_pin" />} {a.title}</>}>
           <RichText text={a.body} />
           <p className="small muted">Publiée le {formatDate(a.published_at)}</p>
         </Card>

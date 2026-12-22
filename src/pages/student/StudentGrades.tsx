@@ -5,6 +5,8 @@ import { useLoad } from '../../lib/hooks';
 import { fetchStudentWork } from '../../lib/queries';
 import { formatDate, score, timeAgo } from '../../lib/format';
 import { fr, on20 } from '../../lib/quiz';
+import { Icon } from '../../components/Icon';
+import type { IconName } from '../../lib/icons';
 import { Badge, Card, Empty, ErrorBox, PageHeader, Progress, Spinner } from '../../components/ui';
 
 interface ProgressRow {
@@ -15,9 +17,9 @@ interface ProgressRow {
 interface QuizRow { quiz_id: string; score: number; max_score: number; submitted_at: string; quiz: { title: string; course: { title: string } | null } | null }
 interface Activity { kind: string; at: string; title: string; context: string | null; link: string; score: number | null; max_score: number | null }
 
-const ACTIVITY: Record<string, { icon: string; label: string }> = {
-  lesson: { icon: '📖', label: 'Leçon terminée' }, quiz: { icon: '🧠', label: 'Quiz rendu' }, submission: { icon: '📝', label: 'Devoir rendu' },
-  grade: { icon: '⭐', label: 'Note reçue' }, question: { icon: '❓', label: 'Question posée' }, enrollment: { icon: '📚', label: 'Inscription au cours' },
+const ACTIVITY: Record<string, { icon: IconName; label: string }> = {
+  lesson: { icon: 'menu_book', label: 'Leçon terminée' }, quiz: { icon: 'quiz', label: 'Quiz rendu' }, submission: { icon: 'assignment', label: 'Devoir rendu' },
+  grade: { icon: 'star', label: 'Note reçue' }, question: { icon: 'help', label: 'Question posée' }, enrollment: { icon: 'menu_book', label: 'Inscription au cours' },
 };
 
 /** Un quiz par ligne, avec le meilleur résultat et le nombre de tentatives. */
@@ -93,7 +95,7 @@ export function StudentGrades() {
                 <div>
                   <strong>{w.assignment.exercise?.title}</strong>
                   <br /><span className="small muted">{w.assignment.course?.title} · {formatDate(w.grade!.created_at)}</span>
-                  {w.correction && <p className="small clamp-2">💬 {w.correction.feedback}</p>}
+                  {w.correction && <p className="small clamp-2"><Icon name="chat" /> {w.correction.feedback}</p>}
                 </div>
                 <Badge tone={w.grade!.score / w.grade!.max_score >= 0.5 ? 'success' : 'warning'}>
                   {score(w.grade!.score, w.grade!.max_score)}
@@ -126,7 +128,7 @@ export function StudentGrades() {
             {data.activity.map((a, i) => (
               <li key={`${a.kind}-${a.at}-${i}`} className="list-row">
                 <div>
-                  <span aria-hidden>{ACTIVITY[a.kind]?.icon} </span><Link to={a.link}>{a.title}</Link>
+                  <Icon name={ACTIVITY[a.kind]?.icon ?? 'schedule'} /> <Link to={a.link}>{a.title}</Link>
                   <br /><span className="small muted">{ACTIVITY[a.kind]?.label}{a.score !== null ? ` : ${fr(a.score)}/${fr(a.max_score!)}` : ''} · {a.context}</span>
                 </div>
                 <span className="small muted">{timeAgo(a.at)}</span>

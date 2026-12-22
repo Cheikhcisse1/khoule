@@ -4,6 +4,7 @@ import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { fullName, timeAgo } from '../../lib/format';
 import type { PersonName } from '../../lib/types';
+import { Icon } from '../../components/Icon';
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorBox, PageHeader, Spinner, Tabs, useAction } from '../../components/ui';
 import { ReportsQueue } from './ReportsQueue';
 
@@ -26,7 +27,7 @@ export function AdminModeration() {
     <>
       <PageHeader title="Modération" subtitle="Examinez les signalements, masquez ou supprimez les contenus inappropriés." />
       <Tabs value={reports ? 'signalements' : 'contenus'} onChange={(t) => setParams({ onglet: t }, { replace: true })}
-        tabs={[{ id: 'signalements', label: '🚩 Signalements' }, { id: 'contenus', label: 'Tous les contenus' }]} />
+        tabs={[{ id: 'signalements', icon: 'flag', label: 'Signalements' }, { id: 'contenus', label: 'Tous les contenus' }]} />
       {reports ? <ReportsQueue /> : <ContentQueue />}
     </>
   );
@@ -58,7 +59,7 @@ function ContentQueue() {
         { id: 'questions', label: 'Questions' }, { id: 'answers', label: 'Réponses' }, { id: 'messages', label: 'Discussions de cours' },
       ]} />
       {loading ? <Spinner /> : error || !data ? <ErrorBox error={error ?? ''} onRetry={reload} /> : data.length === 0 ? (
-        <Card><Empty icon="🛡️" title="Rien à modérer" /></Card>
+        <Card><Empty icon="shield" title="Rien à modérer" /></Card>
       ) : (
         <Card>
           <ul className="list">
@@ -77,7 +78,7 @@ function ContentQueue() {
                 <div className="row">
                   {i.is_hidden && <Badge tone="danger">Masqué</Badge>}
                   <Button variant="secondary" onClick={() => void toggle(i)}>{i.is_hidden ? 'Rétablir' : 'Masquer'}</Button>
-                  <ConfirmButton variant="ghost" message="Supprimer définitivement ?" onConfirm={() => void remove(i)}>🗑️</ConfirmButton>
+                  <ConfirmButton variant="ghost" message="Supprimer définitivement ?" onConfirm={() => void remove(i)} aria-label="Supprimer" title="Supprimer"><Icon name="delete" /></ConfirmButton>
                 </div>
               </li>
             ))}
