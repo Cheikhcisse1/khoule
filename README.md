@@ -201,18 +201,32 @@ Pensez à ajouter l'URL de production dans les *Redirect URLs* de Supabase.
 - Protection des mineurs : e-mails, numéros de téléphone et nom de l'élève masqués avant l'envoi à l'IA et dans
   l'historique (`redact`) ; la copie est traitée comme une donnée (les consignes cachées du type « mets 20/20 » sont
   ignorées et signalées).
+- **Réponses avec sources (RAG, migration 25)** : les leçons, supports PDF et documents de la bibliothèque sont découpés
+  en passages (`doc_chunks`), avec un embedding `gte-small` calculé **gratuitement dans l'Edge Function** (aucun service
+  externe) et un index plein texte français. La recherche hybride `match_doc_chunks` (sens + mots-clés, fusion RRF)
+  tourne **sous la RLS de l'utilisateur** : un élève ne retrouve que les contenus qu'il peut lire. Les réponses citent
+  leurs sources `[1]` (titre, page, lien) ; seules les sources réellement citées sont affichées. Case « Uniquement
+  d'après les cours » : sans passage trouvé, refus explicite sans appeler l'IA. Bouton 🤖 « Interroger ce document »
+  sur les leçons, les PDF des cours et de la bibliothèque (`/assistant?doc=library:<id>`).
+- Indexation : un déclencheur met chaque contenu créé ou modifié en attente (`doc_sources`) ; le site lance
+  l'indexation en arrière-plan après chaque dépôt (`mode: 'index'`), et l'admin peut la relancer depuis le tableau de
+  bord. Texte des PDF extrait avec `unpdf` (15 Mo et 80 pages maximum ; un PDF scanné sans texte est marqué « non lisible »).
+- **Fournisseur interchangeable** : Groq par défaut ; pour un serveur compatible OpenAI (Ollama, LM Studio, vLLM),
+  définir les secrets `AI_BASE_URL` (ex. `https://ia.exemple.sn/v1`), `AI_MODEL` et, si besoin, `AI_API_KEY`.
 - Quotas quotidiens (offre gratuite Groq) : 30 questions par élève, 100 par intervenant (`AI_LIMIT_STUDENT`,
   `AI_LIMIT_STAFF`) ; un appel en échec n'est pas décompté. Historique (`ai_messages`) visible par son auteur et
   l'admin, effaçable par l'auteur, purgé après 90 jours par la tâche pg_cron `ai-cleanup-nightly` (03:00 UTC, `ai_cleanup()`).
 
 ## 7. Tests
 
-**Tests de sécurité de la base** (PostgreSQL jetable dans Docker, 23 scénarios, environ 120 vérifications) :
+**Tests de sécurité de la base** (PostgreSQL 15 + pgvector jetable dans Docker, 24 scénarios, environ 140 vérifications) :
 - `supabase/tests/rls_test.sql` : inscriptions, rôles, isolation des élèves, affectations, devoirs, notes, fichiers,
   Q&R, messages, direct, bibliothèque, disponibilités, 2FA, annonces, suspension ;
 - `supabase/tests/rls_test_ecoles.sql` : périmètre des directeurs et responsables de classe, isolation entre écoles,
   cours d'établissement, fiche élève réservée à la direction, appel, observations, assistant IA (historique privé,
-  quotas réservés au serveur, purge planifiée).
+  quotas réservés au serveur, purge planifiée) ;
+- `supabase/tests/rls_test_rag.sql` : passages de documents visibles seulement si le contenu d'origine l'est (leçon
+  publiée, élève inscrit, classe du document), recherche filtrée, écritures réservées au serveur, index tenu à jour.
 
 Le script s'arrête avec un code d'erreur au premier échec (pg_cron est simulé par le stub) :
 ```bash

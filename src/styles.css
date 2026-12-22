@@ -494,6 +494,11 @@ textarea { resize: vertical; }
 .ai-suggest { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; margin-top: .6rem; max-width: 640px; }
 .ai-suggest .chip { white-space: normal; text-align: left; }
 .bubble.ai { border-color: var(--blue); background: var(--blue-100); }
+.ai-sources { margin: .5rem 0 0; padding: .45rem 0 0 1.4rem; border-top: 1px dashed #b7c8e6; font-size: .82rem; }
+.ai-sources li { margin: .1rem 0; }
+.ai-sources a { color: var(--blue); text-decoration: underline; }
+.ai-strict { padding: .5rem .8rem 0; color: var(--muted, #5b6472); }
+.ai-docnote { margin: .6rem .7rem 0; }
 .chat-input textarea { flex: 1; resize: vertical; min-height: 2.6rem; font: inherit; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 10px; }
 .ai-box { border: 1px dashed var(--blue); background: var(--blue-100); border-radius: 10px; padding: .6rem .8rem; display: grid; gap: .4rem; }
 .ai-text { display: grid; gap: .35rem; }

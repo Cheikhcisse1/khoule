@@ -2,12 +2,21 @@
 //  - mode "tutor"      : « Coup de pouce » pour l'élève (guide sans donner la réponse)
 //  - mode "instructor" : assistant pédagogique de l'intervenant
 //  - mode "correct"    : pré-correction Stylo Rouge d'une copie rendue (l'intervenant valide)
+//  - mode "index"      : indexe les contenus en attente pour la recherche (intervenant ou admin)
+// Les réponses de discussion s'appuient sur les cours de la plateforme et citent leurs sources (rag.ts).
 // Les clés (GROQ_API_KEY, GEMINI_API_KEY facultative, service_role) restent côté serveur.
+//
+// Fournisseur interchangeable (secrets) : par défaut Groq. Pour un serveur compatible OpenAI
+// (Ollama sur une machine de l'association, LM Studio, vLLM…) : AI_BASE_URL (ex. https://ia.mondomaine.sn/v1),
+// AI_MODEL, et AI_API_KEY si le serveur en demande une.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+import { citedNumbers, indexPending, localEmbedder, retrieve, sourcesBlock, type Cited, type Hit } from './rag.ts';
 
 const ALLOWED = ['https://khoule-education.vercel.app', 'http://localhost:5173', 'http://127.0.0.1:5173'];
-const TEXT_MODEL = Deno.env.get('GROQ_MODEL') || 'openai/gpt-oss-120b';
-const VISION_MODEL = Deno.env.get('GROQ_VISION_MODEL') || 'qwen/qwen3.8-27b';
+const BASE_URL = (Deno.env.get('AI_BASE_URL') || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
+const CUSTOM_PROVIDER = !!Deno.env.get('AI_BASE_URL');
+const TEXT_MODEL = Deno.env.get('AI_MODEL') || Deno.env.get('GROQ_MODEL') || 'openai/gpt-oss-120b';
+const VISION_MODEL = Deno.env.get('AI_VISION_MODEL') || Deno.env.get('GROQ_VISION_MODEL') || 'qwen/qwen3.8-27b';
 const LIMIT_STUDENT = Number(Deno.env.get('AI_LIMIT_STUDENT') || 30);
 const LIMIT_STAFF = Number(Deno.env.get('AI_LIMIT_STAFF') || 100);
 const MAX_INPUT = 2000;
@@ -72,6 +81,12 @@ Réponds en français, de façon structurée et concise (titres courts, listes a
 Si une information sur le programme officiel est incertaine, dis-le.`;
 }
 
+/** Consignes de citation ajoutées au prompt des discussions. */
+function citeRules(n: number, docTitle: string | null): string {
+  if (!n) return `\nAucun extrait de cours de la plateforme ne correspond à cette question. Si tu réponds quand même, commence par « (Réponse générale, sans document de la plateforme) » et reste prudent ; n'invente jamais de référence, de page ou de titre de document.`;
+  return `\nAppuie-toi en priorité sur les sources ci-dessus${docTitle ? ` (document « ${docTitle} »)` : ''}. Quand une phrase vient d'une source, ajoute son numéro entre crochets, par exemple [1] ou [2]. N'utilise que les numéros fournis et n'invente aucune page ni aucun titre. Si les sources ne répondent pas à la question, dis-le clairement avant de répondre avec tes connaissances générales.`;
+}
+
 function correctPrompt(p: { level: string; subject: string; title: string; instructions: string; max: number; content: string; hasImages: boolean }): string {
   return `Tu es Stylo Rouge, correcteur expert et bienveillant. Tu pré-corriges la copie d'un élève de ${p.level} (Sénégal) en ${p.subject}. Un intervenant relira et validera ta proposition.
 Devoir : ${p.title}
@@ -89,9 +104,10 @@ Réponds UNIQUEMENT avec un objet JSON :
 ${STYLE_MATHS}`;
 }
 
+/** Appel d'un serveur compatible OpenAI : Groq par défaut, ou AI_BASE_URL (Ollama…). */
 async function callGroq(messages: Msg[], images: Img[], json: boolean): Promise<string> {
-  const key = Deno.env.get('GROQ_API_KEY');
-  if (!key) throw new Fail('no_server_key', 500);
+  const key = CUSTOM_PROVIDER ? Deno.env.get('AI_API_KEY') : Deno.env.get('GROQ_API_KEY');
+  if (!key && !CUSTOM_PROVIDER) throw new Fail('no_server_key', 500);
   const vision = images.length > 0;
   const msgs = vision
     ? messages.map((m, i) => i === messages.length - 1
@@ -102,14 +118,14 @@ async function callGroq(messages: Msg[], images: Img[], json: boolean): Promise<
     model: vision ? VISION_MODEL : TEXT_MODEL, messages: msgs,
     temperature: json ? 0.2 : 0.5, max_completion_tokens: json ? 8000 : 2500,
   };
-  if (!vision) payload.reasoning_effort = 'low';
+  if (!vision && !CUSTOM_PROVIDER) payload.reasoning_effort = 'low';
   if (json) payload.response_format = { type: 'json_object' };
-  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify(payload),
-  });
+  const r = await fetch(`${BASE_URL}/chat/completions`, {
+    method: 'POST', headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), 'content-type': 'application/json' }, body: JSON.stringify(payload),
+  }).catch((e) => { console.error('provider', e); throw new Fail('upstream_error', 502); });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
-    console.error('groq', r.status, JSON.stringify(data).slice(0, 400));
+    console.error('provider', r.status, JSON.stringify(data).slice(0, 400));
     throw new Fail(r.status === 429 ? 'rate_limited' : 'upstream_error', r.status === 429 ? 429 : 502);
   }
   return String(data?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
@@ -172,13 +188,24 @@ Deno.serve(async (req) => {
     if (!prof || prof.status !== 'active') throw new Fail('forbidden', 403);
     const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
-    const body = await req.json().catch(() => null) as { mode?: string; message?: string; course_id?: string; assignment_id?: string; submission_id?: string } | null;
+    const body = await req.json().catch(() => null) as {
+      mode?: string; message?: string; course_id?: string; assignment_id?: string; submission_id?: string;
+      doc?: string; strict?: boolean;
+    } | null;
     if (!body) throw new Fail('bad_request');
     const mode = body.mode;
     const staff = prof.role === 'instructor' || prof.role === 'admin';
     if (mode === 'tutor' && prof.role !== 'student' && prof.role !== 'admin') throw new Fail('forbidden', 403);
-    if ((mode === 'instructor' || mode === 'correct') && !staff) throw new Fail('forbidden', 403);
-    if (!['tutor', 'instructor', 'correct'].includes(mode ?? '')) throw new Fail('bad_request');
+    if ((mode === 'instructor' || mode === 'correct' || mode === 'index') && !staff) throw new Fail('forbidden', 403);
+    if (!['tutor', 'instructor', 'correct', 'index'].includes(mode ?? '')) throw new Fail('bad_request');
+    const embed = localEmbedder();
+
+    // ---------- Indexation des contenus en attente ----------
+    // Lit les leçons et PDF avec la clé service, n'en renvoie que des compteurs.
+    if (mode === 'index') {
+      if (!embed) throw new Fail('no_embeddings', 500);
+      return reply(await indexPending(admin, embed));
+    }
 
     // ---------- Pré-correction Stylo Rouge ----------
     if (mode === 'correct') {
@@ -228,7 +255,18 @@ Deno.serve(async (req) => {
     const message = redact(raw, ownNames);
     let ctx = '';
     let thread = 'general';
-    if (typeof body.assignment_id === 'string') {
+    // Document choisi (« Interroger ce document ») : visible seulement si l'utilisateur peut le lire (RLS)
+    let doc: { id: string; title: string; kind: string } | null = null;
+    if (typeof body.doc === 'string') {
+      const [kind, ref] = body.doc.split(':');
+      if (!['lesson', 'material', 'library'].includes(kind) || !/^[0-9a-f-]{36}$/i.test(ref ?? '')) throw new Fail('bad_request');
+      const { data: d } = await caller.from('doc_sources').select('id, title, status').eq('kind', kind).eq('ref_id', ref).maybeSingle();
+      if (!d) throw new Fail('doc_not_found', 404);
+      if (d.status !== 'indexed') throw new Fail(d.status === 'skipped' ? 'doc_unreadable' : 'doc_not_indexed', 409);
+      doc = { id: d.id, title: d.title, kind };
+      thread = `doc:${d.id}`;
+      ctx = `L'utilisateur pose des questions sur le document « ${d.title} » (résumé, explication, questions de révision).`;
+    } else if (typeof body.assignment_id === 'string') {
       const { data: as } = await caller.from('assignments')
         .select('id, exercise:exercises(title,instructions), course:courses(title, class:classes(name), subject:subjects(name))')
         .eq('id', body.assignment_id).single();
@@ -256,24 +294,55 @@ Deno.serve(async (req) => {
       if (cls) ctx = `L'élève est en classe de ${cls}.`;
     }
 
+    const chatMode = mode as 'tutor' | 'instructor';
+    // Recherche dans les cours, sous la RLS de l'utilisateur (il ne retrouve que ce qu'il peut lire)
+    let hits: Hit[] = embed ? await retrieve(caller, embed, message, doc?.id) : [];
+    if (doc) {
+      // Pour résumer ou interroger un document, le début (plan, introduction) est toujours fourni
+      const { data: head } = await caller.from('doc_chunks').select('id, page, content').eq('source_id', doc.id).order('position').limit(3);
+      const first = ((head ?? []) as { id: number; page: number | null; content: string }[])
+        .filter((c) => !hits.some((h) => h.chunk_id === c.id))
+        .map((c) => ({ chunk_id: c.id, source_id: doc!.id, kind: doc!.kind, ref_id: '', title: doc!.title, page: c.page, content: c.content, similarity: 1, score: 0 }));
+      hits = [...first, ...hits].slice(0, 8);
+    }
+    const save = (answer: string, sources: Cited[] | null) => admin.from('ai_messages').insert([
+      { user_id: me.user.id, mode: chatMode, thread, role: 'user', content: message },
+      { user_id: me.user.id, mode: chatMode, thread, role: 'assistant', content: answer.slice(0, 20000), sources },
+    ]);
+    // « Uniquement d'après les cours » : sans passage trouvé, refus explicite, sans appeler l'IA ni compter de question
+    if (body.strict && !hits.length) {
+      const answer = 'Je n’ai trouvé aucun passage des cours et documents de la plateforme qui réponde à cette question. ' +
+        'Reformule avec les mots du cours, désactive « Uniquement d’après les cours », ou pose la question à ton intervenant.';
+      await save(answer, null);
+      return reply({ answer, thread, sources: [], grounded: false, remaining: null });
+    }
+
     const left = await consume(admin, me.user.id, prof.role === 'student' ? LIMIT_STUDENT : LIMIT_STAFF);
     refund = async () => { await admin.rpc('ai_refund', { p_user: me.user.id }); };
-    const chatMode = mode as 'tutor' | 'instructor';
     const { data: hist } = await admin.from('ai_messages').select('role,content')
       .eq('user_id', me.user.id).eq('mode', chatMode).eq('thread', thread)
       .order('id', { ascending: false }).limit(12);
+    const system = (chatMode === 'tutor' ? tutorPrompt(ctx) : instructorPrompt(ctx)) + sourcesBlock(hits, quoteSafe) + citeRules(hits.length, doc?.title ?? null);
     const messages: Msg[] = [
-      { role: 'system', content: chatMode === 'tutor' ? tutorPrompt(ctx) : instructorPrompt(ctx) },
+      { role: 'system', content: system },
       ...((hist ?? []).reverse() as Msg[]),
       { role: 'user', content: message },
     ];
     const answer = await complete(messages, [], false, chatMode === 'tutor');
     refund = null;
-    await admin.from('ai_messages').insert([
-      { user_id: me.user.id, mode: chatMode, thread, role: 'user', content: message },
-      { user_id: me.user.id, mode: chatMode, thread, role: 'assistant', content: answer.slice(0, 20000) },
-    ]);
-    return reply({ answer, thread, remaining: left });
+    // Seules les sources réellement citées sont renvoyées, avec un lien calculé sous la RLS
+    const nums = citedNumbers(answer, hits.length);
+    let sources: Cited[] = [];
+    if (nums.length) {
+      const { data: links } = await caller.rpc('doc_source_links', { p_ids: nums.map((n) => hits[n - 1].source_id) });
+      const course = new Map(((links ?? []) as { source_id: string; course_id: string | null }[]).map((l) => [l.source_id, l.course_id]));
+      sources = nums.map((n) => {
+        const h = hits[n - 1];
+        return { n, source_id: h.source_id, kind: h.kind, title: h.title, page: h.page, course_id: course.get(h.source_id) ?? null };
+      });
+    }
+    await save(answer, sources.length ? sources : null);
+    return reply({ answer, thread, sources, grounded: sources.length > 0, remaining: left });
   } catch (e) {
     if (refund) await refund().catch(() => {});
     if (e instanceof Fail) return reply({ code: e.code }, e.status);

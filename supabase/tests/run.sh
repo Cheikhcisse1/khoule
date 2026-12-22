@@ -6,7 +6,8 @@ set -eu
 NAME=khoule-pg-test
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
-docker run -d --name "$NAME" -e POSTGRES_PASSWORD=test postgres:15-alpine >/dev/null
+# Image PostgreSQL 15 avec l’extension pgvector (comme sur Supabase)
+docker run -d --name "$NAME" -e POSTGRES_PASSWORD=test pgvector/pgvector:pg15 >/dev/null
 until docker exec "$NAME" pg_isready -U postgres >/dev/null 2>&1; do sleep 1; done
 sleep 2
 
