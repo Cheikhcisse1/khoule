@@ -10,7 +10,7 @@
 // (Ollama sur une machine de l'association, LM Studio, vLLM…) : AI_BASE_URL (ex. https://ia.mondomaine.sn/v1),
 // AI_MODEL, et AI_API_KEY si le serveur en demande une.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { citedNumbers, indexStep, localEmbedder, retrieve, sourcesBlock, withNotice, type Cited, type Hit } from './rag.ts';
+import { citedNumbers, indexStep, localEmbedder, retrieve, retryFailed, sourcesBlock, withNotice, type Cited, type Hit } from './rag.ts';
 
 const ALLOWED = ['https://khoule-education.vercel.app', 'http://localhost:5173', 'http://127.0.0.1:5173'];
 const BASE_URL = (Deno.env.get('AI_BASE_URL') || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
@@ -190,7 +190,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => null) as {
       mode?: string; message?: string; course_id?: string; assignment_id?: string; submission_id?: string;
-      doc?: string; strict?: boolean;
+      doc?: string; strict?: boolean; retry?: boolean;
     } | null;
     if (!body) throw new Fail('bad_request');
     const mode = body.mode;
@@ -204,6 +204,7 @@ Deno.serve(async (req) => {
     // Une petite étape par appel (limite de calcul de Supabase) ; ne renvoie que des compteurs.
     if (mode === 'index') {
       if (!embed) throw new Fail('no_embeddings', 500);
+      if (body.retry === true && prof.role === 'admin') await retryFailed(admin);
       return reply(await indexStep(admin, embed));
     }
 

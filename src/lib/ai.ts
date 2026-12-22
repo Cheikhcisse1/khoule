@@ -55,19 +55,20 @@ export interface IndexResult { indexed: number; skipped: number; errors: number;
 let indexing: Promise<IndexResult> | null = null;
 
 /** Prépare les nouveaux contenus pour l'assistant (leçons, PDF). Le serveur ne fait qu'une petite étape
- *  par appel : on le rappelle jusqu'à ce que tout soit prêt. Une seule boucle à la fois par onglet. */
-export function indexContent(onProgress?: (r: IndexResult) => void): Promise<IndexResult> {
-  indexing ??= indexLoop(onProgress).finally(() => { indexing = null; });
+ *  par appel : on le rappelle jusqu'à ce que tout soit prêt. Une seule boucle à la fois par onglet.
+ *  `retry` (admin) : reprend d'abord les contenus en erreur. */
+export function indexContent(onProgress?: (r: IndexResult) => void, retry = false): Promise<IndexResult> {
+  indexing ??= indexLoop(onProgress, retry).finally(() => { indexing = null; });
   return indexing;
 }
 
-async function indexLoop(onProgress?: (r: IndexResult) => void): Promise<IndexResult> {
+async function indexLoop(onProgress?: (r: IndexResult) => void, retry = false): Promise<IndexResult> {
   const total: IndexResult = { indexed: 0, skipped: 0, errors: 0, left: 0 };
   let failures = 0;
   for (let step = 0; step < 3000; step++) {
     try {
-      const r = await invoke<IndexResult & { worked: boolean }>({ mode: 'index' });
-      failures = 0;
+      const r = await invoke<IndexResult & { worked: boolean }>({ mode: 'index', retry });
+      failures = 0; retry = false;
       total.indexed += r.indexed; total.skipped += r.skipped; total.errors += r.errors; total.left = r.left;
       onProgress?.({ ...total });
       if (!r.worked || !r.left) break;
