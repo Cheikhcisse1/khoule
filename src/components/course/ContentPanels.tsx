@@ -12,7 +12,7 @@ import {
 import { FileLinks, FilePicker } from '../Files';
 import { WorkCard } from '../StudentWork';
 import { openFile } from '../../lib/storage';
-import { indexSoon } from '../../lib/ai';
+import { indexSoon, isReadable } from '../../lib/ai';
 
 /** Ouvre l'assistant sur ce contenu : il répond d'après le document et cite les passages. */
 const AskLink = ({ doc, label }: { doc: string; label?: string }) => (
@@ -203,7 +203,7 @@ export function MaterialsPanel({ course, manage, userId }: PanelProps) {
                 <span className="material-icon" aria-hidden>{KIND_ICON[m.kind]}</span>
                 <span><strong>{m.title}</strong><small className="muted">{m.kind === 'link' ? 'Lien externe' : fileSize(m.size_bytes)} · {formatDate(m.created_at)}</small></span>
               </button>
-              {m.file_path && /\.pdf$/i.test(m.file_path) && <AskLink doc={`material:${m.id}`} />}
+              {isReadable(m.file_path) && <AskLink doc={`material:${m.id}`} />}
               {manage && <ConfirmButton variant="ghost" message="Supprimer ce support ?" onConfirm={() => void remove(m)}>🗑️</ConfirmButton>}
             </li>
           ))}

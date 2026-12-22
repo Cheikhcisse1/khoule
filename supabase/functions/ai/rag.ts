@@ -1,4 +1,4 @@
-// Assistant avec sources (RAG) : découpage, extraction PDF, embeddings et recherche.
+// Assistant avec sources (RAG) : découpage, extraction PDF et PowerPoint, embeddings et recherche.
 // Les embeddings (gte-small, 384 dimensions) sont calculés DANS l'Edge Function Supabase :
 // gratuit, sans service externe, aucun contenu ne sort de Supabase pour la recherche.
 import { getDocumentProxy } from 'npm:unpdf@3.1.0';
@@ -12,6 +12,9 @@ const CHUNK = 900;        // caractères par morceau (gte-small lit environ 512 
 const OVERLAP = 150;      // recouvrement pour ne pas couper une idée en deux
 const MAX_PDF = 15_000_000;
 const MAX_PAGES = 80;
+const MAX_PPTX = 40_000_000;  // surtout des images, qui ne sont pas lues
+const MAX_SLIDES = 200;
+const MAX_XML = 5_000_000;    // texte décompressé d'une diapositive (protège d'une archive piégée)
 const MAX_CHUNKS = 400;   // par document
 const STEP_MS = 600;      // calcul par étape (Supabase coupe vers 2 s, démarrage compris)
 const LEASE_MS = 90_000;  // au-delà, une réservation est considérée comme abandonnée
@@ -70,6 +73,83 @@ export async function pdfPages(bytes: Uint8Array, from = 1, budgetMs = STEP_MS):
   return { pages, next: n <= last ? n : null };
 }
 
+// ---------- PowerPoint (.pptx) : une archive ZIP de fichiers XML, lue sans bibliothèque ----------
+interface Entry { method: number; size: number; offset: number }
+const broken = () => new Error('PowerPoint illisible (abîmé ou protégé par mot de passe)');
+
+/** Table des matières d'une archive ZIP. */
+function zipEntries(bytes: Uint8Array): Map<string, Entry> {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = bytes.length - 22;
+  while (end >= 0 && end >= bytes.length - 65_557 && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0 || v.getUint32(end, true) !== 0x06054b50) throw broken();
+  const out = new Map<string, Entry>();
+  let p = v.getUint32(end + 16, true);
+  for (let i = v.getUint16(end + 10, true); i > 0; i--) {
+    if (p + 46 > bytes.length || v.getUint32(p, true) !== 0x02014b50) throw broken();
+    const name = v.getUint16(p + 28, true);
+    out.set(new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + name)),
+      { method: v.getUint16(p + 10, true), size: v.getUint32(p + 20, true), offset: v.getUint32(p + 42, true) });
+    p += 46 + name + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  return out;
+}
+
+/** Contenu texte d'un fichier de l'archive (vide s'il n'existe pas). */
+async function zipText(bytes: Uint8Array, e: Entry | undefined): Promise<string> {
+  if (!e) return '';
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (e.offset + 30 > bytes.length || ![0, 8].includes(e.method)) throw broken();
+  const from = e.offset + 30 + v.getUint16(e.offset + 26, true) + v.getUint16(e.offset + 28, true);
+  let stream = new Blob([bytes.slice(from, from + e.size)]).stream() as ReadableStream<Uint8Array>;
+  if (e.method === 8) stream = stream.pipeThrough(new DecompressionStream('deflate-raw') as unknown as TransformStream<Uint8Array, Uint8Array>);
+  const decoder = new TextDecoder();
+  let text = '', total = 0;
+  for await (const part of stream) {
+    if ((total += part.length) > MAX_XML) throw new Error('diapositive trop volumineuse');
+    text += decoder.decode(part, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const unescapeXml = (s: string) => s.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(amp|lt|gt|quot|apos));/gi, (all, dec, hex, name) => {
+  if (name) return ENTITIES[name.toLowerCase()];
+  const code = dec ? Number(dec) : parseInt(hex, 16);
+  return code <= 0x10ffff ? String.fromCodePoint(code) : all;
+});
+
+/** Texte visible d'une diapositive : un paragraphe par ligne, formules comprises, sans le numéro de diapositive. */
+export function slideText(xml: string): string {
+  const body = xml.replace(/<mc:Fallback\b[\s\S]*?<\/mc:Fallback>/g, '').replace(/<a:fld\b[^>]*type="slidenum"[\s\S]*?<\/a:fld>/g, '');
+  let out = '';
+  for (const m of body.matchAll(/<(?:a|m):t(?:\s[^>]*)?>([^<]*)<\/(?:a|m):t>|<a:br\b|<\/a:p>/g)) out += m[1] === undefined ? '\n' : unescapeXml(m[1]);
+  return out.replace(/\n{2,}/g, '\n').trim();
+}
+
+/** Même principe que pdfPages pour un PowerPoint : page = numéro de la diapositive, dans l'ordre de la présentation.
+ *  Les diapositives masquées et les notes de l'orateur ne sont pas lues : les élèves ne les voient pas à l'écran. */
+export async function pptxPages(bytes: Uint8Array, from = 1, budgetMs = STEP_MS): Promise<{ pages: { page: number; text: string }[]; next: number | null }> {
+  const started = performance.now();
+  const zip = zipEntries(bytes);
+  const attr = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1] ?? '';
+  // L'ordre d'affichage est dans presentation.xml, pas dans le nom des fichiers
+  const files = new Map([...(await zipText(bytes, zip.get('ppt/_rels/presentation.xml.rels'))).matchAll(/<Relationship\s[^>]*>/g)]
+    .map(([tag]) => [attr(tag, 'Id'), attr(tag, 'Target').replace(/^\/?(ppt\/)?/, 'ppt/')]));
+  const slides = [...(await zipText(bytes, zip.get('ppt/presentation.xml'))).matchAll(/<p:sldId\s[^>]*>/g)].map(([tag]) => files.get(attr(tag, 'r:id')) ?? '');
+  if (!slides.length) throw broken();
+  const last = Math.min(slides.length, MAX_SLIDES);
+  const pages: { page: number; text: string }[] = [];
+  let n = from;
+  for (; n <= last; n++) {
+    if (pages.length && performance.now() - started > budgetMs) break;
+    const xml = await zipText(bytes, zip.get(slides[n - 1]));
+    const hidden = /^(?:false|0)$/.test(attr(xml.match(/<p:sld\s[^>]*>/)?.[0] ?? '', 'show'));
+    pages.push({ page: n, text: hidden ? '' : slideText(xml) });
+  }
+  return { pages, next: n <= last ? n : null };
+}
+
 // deno-lint-ignore no-explicit-any
 type Db = any;
 
@@ -88,17 +168,25 @@ async function readSource(admin: Db, kind: string, refId: string, from: number):
   const bucket = kind === 'material' ? 'course-materials' : 'library';
   const { data } = await admin.from(table).select('title, file_path').eq('id', refId).maybeSingle();
   if (!data) return null;
-  if (!data.file_path || !/\.pdf$/i.test(data.file_path)) return { title: data.title, rows: [], next: null };
+  const type = /\.(pdf|pptx)$/i.exec(data.file_path ?? '')?.[1].toLowerCase();
+  if (!type) return { title: data.title, rows: [], next: null };
   const { data: blob, error } = await admin.storage.from(bucket).download(data.file_path);
   if (error || !blob) throw new Error('fichier introuvable');
-  if (blob.size > MAX_PDF) throw new Error('PDF trop volumineux (15 Mo maximum)');
-  const { pages, next } = await pdfPages(new Uint8Array(await blob.arrayBuffer()), from);
+  const max = type === 'pdf' ? MAX_PDF : MAX_PPTX;
+  if (blob.size > max) throw new Error(`fichier trop volumineux (${max / 1_000_000} Mo maximum)`);
+  const { pages, next } = await (type === 'pdf' ? pdfPages : pptxPages)(new Uint8Array(await blob.arrayBuffer()), from);
   return { title: data.title, rows: pages.flatMap((p) => chunkText(p.text, p.page).map((c, i) => ({ ...c, position: at(p.page, i) }))), next };
 }
 
-/** Remet en attente les contenus en erreur (à la demande de l'admin). */
+/** Remet en attente les contenus en erreur, et les PowerPoint déposés avant que l'assistant sache les lire (à la demande de l'admin). */
 export async function retryFailed(admin: Db): Promise<void> {
-  check(await admin.from('doc_sources').update({ status: 'pending', next_page: 1, attempts: 0, error: null, claimed_at: null }).eq('status', 'error'));
+  const again = { status: 'pending', next_page: 1, attempts: 0, error: null, claimed_at: null };
+  check(await admin.from('doc_sources').update(again).eq('status', 'error'));
+  for (const [kind, table] of [['material', 'course_materials'], ['library', 'library_documents']]) {
+    const { data } = await admin.from(table).select('id').ilike('file_path', '%.pptx');
+    const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
+    if (ids.length) check(await admin.from('doc_sources').update(again).eq('status', 'skipped').eq('kind', kind).in('ref_id', ids));
+  }
 }
 
 export interface StepResult { worked: boolean; indexed: number; skipped: number; errors: number; left: number }
