@@ -1,12 +1,12 @@
-import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router';
+import { lazy, Suspense, useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { RequireRole } from './auth/RequireRole';
 import { homeFor, useAuth } from './auth/AuthProvider';
 import { Layout } from './components/Layout';
 import { FullPageSpinner } from './components/ui';
 import { Landing } from './pages/Landing';
 import { MfaChallenge } from './components/Mfa';
-import { isConfigured } from './lib/supabase';
+import { isConfigured, mayHaveSession } from './lib/supabase';
 import { SetupNotice } from './pages/SetupNotice';
 
 // Chaque page est chargée à la demande : le premier affichage reste léger sur une connexion 3G
@@ -52,13 +52,24 @@ const InstructorPlanning = lazy(() => import('./pages/instructor/VieClasse').the
 
 function Home() {
   const { session, profile, loading } = useAuth();
-  if (loading) return <FullPageSpinner />;
+  // Visiteur sans session : l'accueil s'affiche sans attendre la vérification du compte
+  if (loading) return mayHaveSession ? <FullPageSpinner /> : <Landing />;
   if (session && profile) return <Navigate to={homeFor(profile)} replace />;
   return <Landing />;
 }
 
+/** Adresse de référence de chaque page : sans elle, Google prend l'inscription ou la confidentialité pour des copies de l'accueil. */
+function useCanonical() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (link) link.href = new URL(pathname, link.href).href;
+  }, [pathname]);
+}
+
 export default function App() {
   const { session, mfaRequired } = useAuth();
+  useCanonical();
   if (!isConfigured) return <SetupNotice />;
   // Vérification en deux étapes activée : le code est demandé avant tout accès
   if (session && mfaRequired) return <MfaChallenge />;

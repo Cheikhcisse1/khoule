@@ -5,6 +5,13 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 export const isConfigured = Boolean(url && anonKey);
 
+/** Une session est peut-être enregistrée, ou portée par le lien d'un e-mail. À lire avant que supabase-js ne nettoie l'adresse. */
+export const mayHaveSession = (() => {
+  try {
+    return /[#&?](access_token|code|token_hash|error)=/.test(location.href) || Object.keys(localStorage).some((k) => /^sb-.+-auth-token/.test(k));
+  } catch { return true; }
+})();
+
 // Seule la clé publique "anon" est utilisée côté navigateur : la sécurité repose sur la RLS.
 export const supabase = createClient(url ?? 'http://localhost:54321', anonKey ?? 'missing-key', {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
