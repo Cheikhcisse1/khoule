@@ -2,6 +2,7 @@
 //  - mode "tutor"      : « Coup de pouce » pour l'élève (guide sans donner la réponse)
 //  - mode "instructor" : assistant pédagogique de l'intervenant
 //  - mode "correct"    : pré-correction Stylo Rouge d'une copie rendue (l'intervenant valide)
+//  - mode "quiz"       : brouillon de quiz à partir d'un contenu de cours (l'intervenant relit et publie)
 //  - mode "index"      : indexe les contenus en attente pour la recherche (intervenant ou admin)
 // Les réponses de discussion s'appuient sur les cours de la plateforme et citent leurs sources (rag.ts).
 // Les clés (GROQ_API_KEY, GEMINI_API_KEY facultative, service_role) restent côté serveur.
@@ -11,6 +12,7 @@
 // AI_MODEL, et AI_API_KEY si le serveur en demande une.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { citedNumbers, cleanCitations, indexStep, localEmbedder, retrieve, retryFailed, sourcesBlock, withNotice, type Cited, type Hit } from './rag.ts';
+import { cleanQuiz, quizPrompt, spread } from './quiz.ts';
 
 const ALLOWED = ['https://khoule-education.vercel.app', 'http://localhost:5173', 'http://127.0.0.1:5173'];
 const BASE_URL = (Deno.env.get('AI_BASE_URL') || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
@@ -192,14 +194,14 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => null) as {
       mode?: string; message?: string; course_id?: string; assignment_id?: string; submission_id?: string;
-      doc?: string; strict?: boolean; retry?: boolean;
+      doc?: string; strict?: boolean; retry?: boolean; count?: number;
     } | null;
     if (!body) throw new Fail('bad_request');
     const mode = body.mode;
     const staff = prof.role === 'instructor' || prof.role === 'admin';
     if (mode === 'tutor' && prof.role !== 'student' && prof.role !== 'admin') throw new Fail('forbidden', 403);
-    if ((mode === 'instructor' || mode === 'correct' || mode === 'index') && !staff) throw new Fail('forbidden', 403);
-    if (!['tutor', 'instructor', 'correct', 'index'].includes(mode ?? '')) throw new Fail('bad_request');
+    if ((mode === 'instructor' || mode === 'correct' || mode === 'quiz' || mode === 'index') && !staff) throw new Fail('forbidden', 403);
+    if (!['tutor', 'instructor', 'correct', 'quiz', 'index'].includes(mode ?? '')) throw new Fail('bad_request');
     const embed = localEmbedder();
 
     // ---------- Indexation des contenus en attente ----------
@@ -244,6 +246,41 @@ Deno.serve(async (req) => {
       const result = JSON.parse(m[0]);
       refund = null;
       return reply({ result, skipped_files: skipped, remaining: left });
+    }
+
+    // ---------- Brouillon de quiz ----------
+    if (mode === 'quiz') {
+      const [kind, ref] = String(body.doc ?? '').split(':');
+      if (!['lesson', 'material'].includes(kind) || !/^[0-9a-f-]{36}$/i.test(ref ?? '')) throw new Fail('bad_request');
+      const count = Math.min(Math.max(Math.round(Number(body.count) || 5), 3), 10);
+      const COURSE = 'course:courses(class:classes(name), subject:subjects(name))';
+      // deno-lint-ignore no-explicit-any
+      const { data: c } = await caller.from(kind === 'lesson' ? 'lessons' : 'course_materials').select(`title, ${COURSE}`).eq('id', ref).maybeSingle() as { data: any };
+      if (!c) throw new Fail('doc_not_found', 404);
+      let parts: string[] = [];
+      if (kind === 'lesson') {
+        const { data: l } = await caller.from('lessons').select('content').eq('id', ref).single();
+        parts = String(l?.content ?? '').split(/\n{2,}/).filter((x) => x.trim());
+      } else {
+        const { data: d } = await caller.from('doc_sources').select('id, status').eq('kind', kind).eq('ref_id', ref).maybeSingle();
+        if (!d || d.status !== 'indexed') throw new Fail(d?.status === 'skipped' ? 'doc_unreadable' : 'doc_not_indexed', 409);
+        const { data: chunks } = await caller.from('doc_chunks').select('content').eq('source_id', d.id).order('position').limit(400);
+        parts = ((chunks ?? []) as { content: string }[]).map((x) => x.content);
+      }
+      const source = redact(spread(parts, 14_000));
+      if (source.trim().length < 200) throw new Fail('content_too_short', 422);
+      const left = await consume(admin, me.user.id, LIMIT_STAFF);
+      refund = async () => { await admin.rpc('ai_refund', { p_user: me.user.id }); };
+      const raw = await complete([{ role: 'user', content: quizPrompt({
+        count, level: c.course?.class?.name ?? '', subject: c.course?.subject?.name ?? '', title: c.title, text: source,
+      }) }], [], true);
+      const m = raw.match(/\{[\s\S]*\}/);
+      let parsed: unknown = null;
+      try { parsed = m && JSON.parse(m[0]); } catch { /* réponse mal formée : traitée juste après */ }
+      const questions = cleanQuiz(parsed, count);
+      if (!questions.length) throw new Fail('bad_json', 502);
+      refund = null;
+      return reply({ questions, remaining: left });
     }
 
     // ---------- Discussions (élève ou intervenant) ----------

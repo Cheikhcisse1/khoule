@@ -58,6 +58,11 @@ enrollments (élève ↔ cours)   messages (direct ou fil de cours)   notificati
 * Un **exercice** est un contenu (exercice ou évaluation) ; un **devoir** (`assignments`) le donne
   aux élèves inscrits avec une date limite. Les élèves déposent une **soumission** (texte + fichiers),
   l'intervenant rédige une **correction** et attribue une **note** (`grades`).
+* Un **quiz** (`quizzes`, `quiz_questions`) est corrigé par la base : l'élève envoie ses réponses à `submit_quiz()`, qui les compare
+  aux bonnes réponses (`quiz_answer_keys`, table que l'élève ne peut pas lire) et enregistre la tentative (`quiz_attempts`).
+  Toutes les écritures passent par des fonctions (`save_quiz`, `publish_quiz`, `submit_quiz`).
+* `favorites` : visibles de leur seul propriétaire. `content_reports` : créés par les utilisateurs, lus par l'administration seulement,
+  effacés 12 mois après traitement. L'historique (`my_activity()`) est calculé à partir des données existantes, sans suivi ajouté.
 
 ## 4. Sécurité
 

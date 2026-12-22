@@ -6,6 +6,7 @@ import { fullName, timeAgo } from '../lib/format';
 import { STAFF_TITLES } from '../lib/schools';
 import type { Message, Profile } from '../lib/types';
 import { Avatar, Button, Empty, PageHeader, Spinner, useAction } from '../components/ui';
+import { ReportButton } from '../components/Report';
 
 type Contact = Pick<Profile, 'id' | 'first_name' | 'last_name' | 'role'>;
 
@@ -146,6 +147,7 @@ export function MessagesPage() {
                     <div className="bubble">
                       <p>{m.body}</p>
                       <span className="bubble-meta">{timeAgo(m.created_at)}{m.sender_id === uid && m.read_at ? ' · Lu' : ''}</span>
+                      <ReportButton kind="message" id={m.id} authorId={m.sender_id} />
                     </div>
                   </div>
                 ))}

@@ -6,6 +6,7 @@ import { useLoad } from '../lib/hooks';
 import { fullName, timeAgo } from '../lib/format';
 import type { Answer, Question } from '../lib/types';
 import { Avatar, Badge, Button, Card, Empty, ErrorBox, Field, RichText, Spinner, useAction } from '../components/ui';
+import { ReportButton } from '../components/Report';
 
 export function QuestionDetail() {
   const { id } = useParams();
@@ -63,6 +64,7 @@ export function QuestionDetail() {
           </Badge>
         </div>
         <RichText text={q.body} />
+        <ReportButton kind="question" id={q.id} authorId={q.author_id} />
         {(moderator || isAuthor) && (
           <div className="row">
             {q.status !== 'closed'
@@ -91,6 +93,7 @@ export function QuestionDetail() {
             {moderator && <button className="link" onClick={() => void update('answers', a.id, { is_hidden: !a.is_hidden })}>{a.is_hidden ? 'Rétablir' : 'Masquer'}</button>}
             {(a.author_id === uid || moderator) && <button className="link" onClick={() => window.confirm('Supprimer cette réponse ?') &&
               void run(async () => { must(await supabase.from('answers').delete().eq('id', a.id)); await reload(); })}>Supprimer</button>}
+            <ReportButton kind="answer" id={a.id} authorId={a.author_id} />
           </div>
         </Card>
       ))}

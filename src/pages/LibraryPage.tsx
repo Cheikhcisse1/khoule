@@ -12,6 +12,8 @@ import {
 } from '../components/ui';
 import { FilePicker } from '../components/Files';
 import { indexSoon, isReadable } from '../lib/ai';
+import { FavoriteButton } from '../components/Favorite';
+import { ReportButton } from '../components/Report';
 
 export const DOC_KINDS: Record<string, { label: string; icon: string }> = {
   annale: { label: 'Annale / sujet d’examen', icon: '📜' },
@@ -148,6 +150,8 @@ export function LibraryPage() {
               {isReadable(d.file_path) && (
                 <Link className="btn btn-ghost" to={`/assistant?doc=library:${d.id}`} title="Interroger ce document avec l’assistant">🤖</Link>
               )}
+              <FavoriteButton kind="library" id={d.id} title={d.title} />
+              <ReportButton kind="library" id={d.id} authorId={d.uploaded_by} icon />
               {(role === 'admin' || d.uploaded_by === profile!.id) && (
                 <>
                   <Button variant="ghost" onClick={() => setEditing(d)} aria-label="Modifier">✏️</Button>

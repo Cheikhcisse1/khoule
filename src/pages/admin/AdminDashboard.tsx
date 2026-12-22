@@ -20,6 +20,7 @@ const BACKUP_TABLES = [
   'class_subjects', 'teaching_assignments', 'courses', 'schedules', 'course_sessions', 'enrollments', 'lessons',
   'course_materials', 'lesson_progress', 'exercises', 'assignments', 'submissions', 'corrections', 'grades',
   'questions', 'answers', 'messages', 'announcements', 'library_documents',
+  'quizzes', 'quiz_questions', 'quiz_answer_keys', 'quiz_attempts', 'content_reports',
 ];
 
 /** Télécharge toutes les données de la plateforme dans un fichier JSON daté. */
@@ -78,11 +79,12 @@ function AssistantIndexCard() {
 
 export function AdminDashboard() {
   const { data, error, loading, reload } = useLoad(async () => {
-    const [stats, pendingStudents] = await Promise.all([
+    const [stats, pendingStudents, reports] = await Promise.all([
       supabase.rpc('admin_stats').then(must),
       supabase.rpc('pending_students_count').then(must),
+      supabase.from('content_reports').select('id', { count: 'exact', head: true }).eq('status', 'open').then((r) => { must(r); return r.count ?? 0; }),
     ]);
-    return { ...(stats as Stats), pending_students: Number(pendingStudents) };
+    return { ...(stats as Stats), pending_students: Number(pendingStudents), reports };
   }, []);
   const { busy, run } = useAction();
   if (loading) return <Spinner />;
@@ -105,6 +107,12 @@ export function AdminDashboard() {
         <div className="alert alert-info">
           <span>🧑‍🏫 <strong>{data.pending_instructors}</strong> candidature(s) d’intervenant en attente.</span>
           <Link to="/admin/utilisateurs" className="btn btn-primary">Examiner</Link>
+        </div>
+      )}
+      {data.reports > 0 && (
+        <div className="alert alert-error">
+          <span>🚩 <strong>{data.reports}</strong> signalement(s) à examiner.</span>
+          <Link to="/admin/moderation?onglet=signalements" className="btn btn-primary">Examiner</Link>
         </div>
       )}
       <div className="stats">
@@ -131,7 +139,7 @@ export function AdminDashboard() {
             { to: '/calendrier', icon: '📅', title: 'Calendrier', hint: 'Séances de la semaine' },
             { to: '/admin/annonces', icon: '📢', title: 'Publier une annonce', hint: 'Tous, élèves, une classe…' },
             { to: '/admin/referentiel', icon: '🏫', title: 'Classes & matières', hint: 'Programme par niveau' },
-            { to: '/admin/moderation', icon: '🛡️', title: 'Modération', hint: 'Questions, réponses, discussions' },
+            { to: '/admin/moderation', icon: '🛡️', title: 'Modération', hint: 'Signalements, questions, discussions', count: data.reports },
             { to: '/messages', icon: '💬', title: 'Messagerie', hint: 'Écrire à un membre' },
             { to: '/recherche', icon: '🔍', title: 'Recherche', hint: 'Cours, matières, intervenants' },
           ].map((q) => (
