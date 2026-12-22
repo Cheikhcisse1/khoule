@@ -151,3 +151,10 @@ export function citedNumbers(answer: string, max: number): number[] {
   }
   return [...nums].sort((a, b) => a - b);
 }
+
+/** Signale une réponse sans source. Ajouté par le code : l'IA oublie parfois la consigne. */
+export function withNotice(answer: string, found: number, cited: number): string {
+  const text = answer.replace(/^[\s*_]*\(Réponse (?:générale|sans source)[^)]*\)[\s*_]*/i, '');
+  if (cited) return text;
+  return (found ? '(Réponse sans source citée : à vérifier dans le cours)' : '(Réponse générale, sans document de la plateforme)') + '\n\n' + text;
+}
