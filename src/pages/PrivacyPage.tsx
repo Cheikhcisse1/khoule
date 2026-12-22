@@ -37,8 +37,9 @@ export function PrivacyPage() {
             nom, lien, téléphone et e-mail du parent ou tuteur, accord du parent (avec sa date).</li>
           <li><strong>Intervenant</strong> : niveau d’études, spécialité, expérience, téléphone.</li>
           <li><strong>Vie scolaire</strong> : inscriptions aux cours, devoirs rendus (texte, photos, fichiers), corrections et notes,
-            progression dans les leçons, présences, observations de l’établissement, bulletins.</li>
-          <li><strong>Échanges</strong> : questions et réponses, messages, conversations avec l’assistant IA.</li>
+            progression dans les leçons, réponses et résultats aux quiz, présences, observations de l’établissement, bulletins.</li>
+          <li><strong>Échanges</strong> : questions et réponses, messages, conversations avec l’assistant IA, signalements envoyés à l’administration.</li>
+          <li><strong>Favoris</strong> : les cours et documents que vous mettez de côté.</li>
         </ul>
         <p>Nous ne vendons aucune donnée, n’affichons aucune publicité et n’utilisons aucun outil de mesure d’audience.</p>
 
@@ -60,11 +61,14 @@ export function PrivacyPage() {
         <h2>4. Qui peut voir quoi</h2>
         <ul>
           <li><strong>L’élève</strong> voit ses propres données, ses notes, ses présences et ses échanges.</li>
-          <li><strong>Ses intervenants</strong> voient, pour leurs cours seulement : nom, devoirs rendus, notes, progression et présences.</li>
+          <li><strong>Ses intervenants</strong> voient, pour leurs cours seulement : nom, devoirs rendus, notes, réponses aux quiz, progression et présences.</li>
           <li><strong>La direction de son établissement</strong> (s’il en a choisi un) voit sa fiche, ses notes, ses présences et rédige les observations.
             Ces observations ne sont visibles que de l’établissement et de l’administration.</li>
           <li><strong>L’administration de Khoulé Éducation</strong> a accès à l’ensemble pour gérer la plateforme ; son compte est protégé
             par une vérification en deux étapes.</li>
+          <li><strong>Vos favoris</strong> ne sont affichés qu’à vous. Votre page « Mon activité récente » est construite à partir de votre travail
+            (leçons, devoirs, quiz, questions) : aucun suivi supplémentaire n’est enregistré pour l’afficher.</li>
+          <li><strong>Un signalement</strong> n’est lu que par l’administration ; ni l’auteur du contenu ni l’intervenant n’en sont informés.</li>
         </ul>
         <p>Ces règles sont appliquées directement par la base de données (« Row Level Security ») et vérifiées par des tests automatiques.</p>
 
@@ -90,6 +94,7 @@ export function PrivacyPage() {
           <li>Comptes et contenus scolaires : conservés tant que le compte existe. La suppression d’un compte par l’administration
             efface ses données et ses fichiers personnels.</li>
           <li>Historique de l’assistant IA : 90 jours. Compteurs d’utilisation de l’IA : 30 jours.</li>
+          <li>Signalements traités : 12 mois.</li>
         </ul>
 
         <h2>7. Autres services utilisés</h2>

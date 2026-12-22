@@ -14,10 +14,10 @@ intervenants originaires de Khoulé.
 
 | Profil | Fonctionnalités |
 |---|---|
-| **Élève** | Inscription (classe, établissement, parent/tuteur + consentement) · catalogue des cours de sa classe · inscription aux cours · leçons (texte, vidéo) et suivi « leçon terminée » · supports téléchargeables · exercices · dépôt de devoirs (texte, PDF, photos, documents) · corrections et notes · progression et historique · questions aux intervenants · discussion de cours · messages privés aux intervenants · calendrier · notifications temps réel · annonces |
-| **Intervenant** | Candidature + profil (niveau d'études, spécialité, expérience, matières et classes souhaitées) · création/publication de cours sur ses affectations · leçons, supports (PDF, images, vidéos, liens) · exercices/évaluations, devoirs avec date limite · séances datées (salle, lien visio, bouton « Créer un lien Jitsi ») et créneaux récurrents sur toute la semaine (selon ses disponibilités déclarées) avec génération automatique des séances · correction et notation · réponses aux questions et modération de ses cours · suivi de la progression de chaque élève · statistiques de ses cours · messagerie |
-| **Administrateur** | Tableau de bord statistique · validation/refus des candidatures · gestion des comptes (suspension, réactivation, suppression, promotion admin), fiches élèves avec tuteur · classes, matières et programme par niveau · affectation des intervenants · gestion de tous les cours · annonces ciblées (tous, élèves, intervenants, une classe) · modération (questions, réponses, discussions) |
-| **Tous** | Recherche globale (cours, matières, intervenants) · calendrier mensuel · notifications · profil, mot de passe |
+| **Élève** | Inscription (classe, établissement, parent/tuteur + consentement) · catalogue des cours de sa classe · inscription aux cours · leçons (texte, vidéo) et suivi « leçon terminée » · supports téléchargeables · exercices · dépôt de devoirs (texte, PDF, photos, documents) · corrections et notes · quiz corrigés automatiquement (QCM, vrai/faux, réponse courte) · progression, résultats et activité récente · questions aux intervenants · discussion de cours · messages privés aux intervenants · calendrier · notifications temps réel · annonces |
+| **Intervenant** | Candidature + profil (niveau d'études, spécialité, expérience, matières et classes souhaitées) · création/publication de cours sur ses affectations · leçons, supports (PDF, images, vidéos, liens) · exercices/évaluations, devoirs avec date limite · séances datées (salle, lien visio, bouton « Créer un lien Jitsi ») et créneaux récurrents sur toute la semaine (selon ses disponibilités déclarées) avec génération automatique des séances · quiz : création, brouillon proposé par l'IA à relire, publication, réussite par question et par élève · correction et notation · réponses aux questions et modération de ses cours · suivi de la progression de chaque élève · statistiques de ses cours · messagerie |
+| **Administrateur** | Tableau de bord statistique · validation/refus des candidatures · gestion des comptes (suspension, réactivation, suppression, promotion admin), fiches élèves avec tuteur · classes, matières et programme par niveau · affectation des intervenants · gestion de tous les cours · annonces ciblées (tous, élèves, intervenants, une classe) · modération (signalements des utilisateurs, questions, réponses, discussions) |
+| **Tous** | Favoris privés · signalement d'un contenu · Recherche globale (cours, matières, intervenants) · calendrier mensuel · notifications · profil, mot de passe |
 
 ## 2. Arborescence
 
@@ -213,6 +213,8 @@ Pensez à ajouter l'URL de production dans les *Redirect URLs* de Supabase.
   bord. Texte des PDF extrait avec `unpdf` (15 Mo et 80 pages maximum ; un PDF scanné sans texte est marqué « non lisible »).
   PowerPoint `.pptx` : texte des diapositives affichées (40 Mo et 200 diapositives maximum), sans les notes ni les diapositives masquées ;
   la « page » citée est le numéro de la diapositive. L'ancien format `.ppt` n'est pas lu.
+- **Brouillon de quiz** (`mode: 'quiz'`, intervenants et admin) : questions proposées à partir d'une leçon ou d'un support indexé.
+  Les questions incomplètes sont écartées ; rien n'est enregistré avant la relecture de l'intervenant.
 - **Fournisseur interchangeable** : Groq par défaut ; pour un serveur compatible OpenAI (Ollama, LM Studio, vLLM),
   définir les secrets `AI_BASE_URL` (ex. `https://ia.exemple.sn/v1`), `AI_MODEL` et, si besoin, `AI_API_KEY`.
 - Quotas quotidiens (offre gratuite Groq) : 30 questions par élève, 100 par intervenant (`AI_LIMIT_STUDENT`,
@@ -221,14 +223,16 @@ Pensez à ajouter l'URL de production dans les *Redirect URLs* de Supabase.
 
 ## 7. Tests
 
-**Tests de sécurité de la base** (PostgreSQL 15 + pgvector jetable dans Docker, 24 scénarios, environ 140 vérifications) :
+**Tests de sécurité de la base** (PostgreSQL 15 + pgvector jetable dans Docker, environ 220 vérifications) :
 - `supabase/tests/rls_test.sql` : inscriptions, rôles, isolation des élèves, affectations, devoirs, notes, fichiers,
   Q&R, messages, direct, bibliothèque, disponibilités, 2FA, annonces, suspension ;
 - `supabase/tests/rls_test_ecoles.sql` : périmètre des directeurs et responsables de classe, isolation entre écoles,
   cours d'établissement, fiche élève réservée à la direction, appel, observations, assistant IA (historique privé,
   quotas réservés au serveur, purge planifiée) ;
 - `supabase/tests/rls_test_rag.sql` : passages de documents visibles seulement si le contenu d'origine l'est (leçon
-  publiée, élève inscrit, classe du document), recherche filtrée, écritures réservées au serveur, index tenu à jour.
+  publiée, élève inscrit, classe du document), recherche filtrée, écritures réservées au serveur, index tenu à jour ;
+- `supabase/tests/rls_test_p2.sql` : bonnes réponses d'un quiz jamais lisibles par l'élève, correction et nombre de tentatives
+  contrôlés par la base, résultats réservés à l'intervenant du cours, favoris privés, signalements lus par l'administration seulement.
 
 Le script s'arrête avec un code d'erreur au premier échec (pg_cron est simulé par le stub) :
 ```bash

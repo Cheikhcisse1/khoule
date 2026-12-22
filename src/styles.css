@@ -640,3 +640,33 @@ button.tt-slot { border-top: 0; border-right: 0; border-bottom: 0; font: inherit
   .legal-top { padding: .6rem 1rem; }
   .legal-top .btn { padding: .45rem .8rem; font-size: .9rem; white-space: nowrap; }
 }
+/* ---------- Quiz, favoris, signalements ---------- */
+.fav span { font-size: 1.15rem; line-height: 1; }
+.fav.on { color: #b06000; }
+.quiz-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.quiz-q { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 1rem; }
+.quiz-q fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: .5rem; min-width: 0; }
+.quiz-q legend { padding: 0; margin-bottom: .6rem; font-weight: 700; }
+.quiz-q legend .small { font-weight: 400; }
+.quiz-q p { margin: .5rem 0 0; }
+.quiz-q .correction { margin-top: .6rem; }
+.quiz-q .correction p { margin: 0; }
+.quiz-q-head { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .4rem; }
+.quiz-option { display: flex; gap: .7rem; align-items: center; min-height: 44px; padding: .5rem .8rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; overflow-wrap: anywhere; }
+.quiz-option:hover { background: var(--hover); }
+.quiz-option.on { border-color: var(--green-700); background: var(--green-50); }
+.quiz-option input { flex: none; }
+.quiz-score { display: grid; gap: .1rem; }
+.quiz-score strong { font-size: 1.8rem; line-height: 1.2; }
+.quiz-stats { margin: 0; padding-left: 1.3rem; display: grid; gap: .9rem; }
+.quiz-stats .progress { margin: .3rem 0; }
+.quiz-ai { display: grid; grid-template-columns: 1fr 110px auto; gap: .75rem; align-items: end; }
+.quiz-choice-edit { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: center; }
+.report { display: grid; gap: .5rem; }
+.report blockquote { margin: 0; padding: .6rem .8rem; background: var(--bg); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.report p { margin: 0; }
+@media (max-width: 600px) {
+  .materials li { flex-wrap: wrap; }
+  .materials .material { flex-basis: 100%; }
+  .quiz-ai { grid-template-columns: 1fr; }
+}

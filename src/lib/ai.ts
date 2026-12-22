@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import type { DraftQuestion } from './quiz';
 
 // Appels à l'Edge Function `ai` (Groq gratuit côté serveur, la clé n'est jamais dans le navigateur).
 export type AiMode = 'tutor' | 'instructor';
@@ -37,6 +38,8 @@ const MESSAGES: Record<string, string> = {
   doc_not_found: 'Ce document est introuvable ou ne vous est pas accessible.',
   doc_not_indexed: 'Ce document est en cours de préparation pour l’assistant. Réessayez dans quelques minutes.',
   doc_unreadable: 'L’assistant ne peut pas lire ce document (seuls les leçons, les PDF et les PowerPoint .pptx contenant du texte sont lus).',
+  content_too_short: 'Ce contenu est trop court pour en tirer un quiz (quelques paragraphes au moins).',
+  bad_json: 'L’assistant n’a pas réussi à préparer ce quiz. Réessayez, ou écrivez les questions vous-même.',
   no_embeddings: 'La recherche dans les cours n’est pas disponible sur ce serveur.',
 };
 
@@ -89,6 +92,10 @@ export const indexSoon = () => { void indexContent().catch(() => {}); };
 
 export const preCorrect = (submissionId: string) =>
   invoke<{ result: AiCorrection; skipped_files: number; remaining: number }>({ mode: 'correct', submission_id: submissionId });
+
+/** Propose des questions à partir d'une leçon ou d'un support. Rien n'est enregistré : l'intervenant relit et publie. */
+export const draftQuiz = (doc: string, count: number) =>
+  invoke<{ questions: DraftQuestion[]; remaining: number }>({ mode: 'quiz', doc, count });
 
 /** Met en forme la pré-correction en texte pour le champ « Commentaires ». */
 export function correctionText(c: AiCorrection): string {

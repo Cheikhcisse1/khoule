@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { must, supabase } from '../lib/supabase';
 import { useLoad } from '../lib/hooks';
@@ -10,18 +10,25 @@ import { covers, useMySchools } from '../lib/schools';
 import type { Course } from '../lib/types';
 import { Badge, Button, Card, Empty, ErrorBox, RichText, Spinner, Tabs, useAction } from '../components/ui';
 import { ExercisesPanel, LessonsPanel, MaterialsPanel } from '../components/course/ContentPanels';
+import { QuizPanel } from '../components/course/QuizPanel';
+import { FavoriteButton } from '../components/Favorite';
 import {
   CourseSettingsPanel, DiscussionPanel, QuestionsPanel, SessionsPanel, StudentsPanel,
 } from '../components/course/CommunityPanels';
 
-type Tab = 'lessons' | 'materials' | 'exercises' | 'sessions' | 'questions' | 'discussion' | 'students' | 'settings';
+const TABS = ['lessons', 'materials', 'exercises', 'quiz', 'sessions', 'questions', 'discussion', 'students', 'settings'] as const;
+type Tab = typeof TABS[number];
 
 export function CoursePage() {
   const { id } = useParams();
   const { profile } = useAuth();
   const uid = profile!.id;
   const isAdmin = profile!.role === 'admin';
-  const [tab, setTab] = useState<Tab>('lessons');
+  // Lien direct vers un onglet : /cours/<id>?onglet=quiz
+  const [params] = useSearchParams();
+  const asked = TABS.find((t) => t === params.get('onglet'));
+  const [tab, setTab] = useState<Tab>(asked ?? 'lessons');
+  useEffect(() => { if (asked) setTab(asked); }, [asked]);
   const [liveKey, setLiveKey] = useState(0);
   const { run, busy } = useAction();
   const { data: mySchools } = useMySchools(uid);
@@ -62,6 +69,7 @@ export function CoursePage() {
     { id: 'lessons', label: '📖 Leçons' },
     { id: 'materials', label: '🗂️ Supports' },
     { id: 'exercises', label: manage ? '📝 Exercices & devoirs' : '📝 Exercices' },
+    { id: 'quiz', label: '🧠 Quiz' },
     { id: 'sessions', label: '📅 Séances' },
     { id: 'questions', label: '❓ Questions' },
     { id: 'discussion', label: '💬 Discussion' },
@@ -84,13 +92,16 @@ export function CoursePage() {
           <h1>{course.title}</h1>
           <p>🧑‍🏫 <Link to={`/intervenants/${course.instructor_id}`}>{fullName(course.instructor)}</Link></p>
         </div>
-        {(enrolled || manage) && <Link className="btn btn-secondary" to={`/assistant?cours=${course.id}`}>{profile!.role === 'student' ? '🤖 Coup de pouce' : '🤖 Assistant IA'}</Link>}
-        {manage && <LiveNowButton courseId={course.id} label="🔴 Démarrer le direct" onStarted={() => setLiveKey((k) => k + 1)} />}
-        {profile!.role === 'student' && (
-          enrolled
-            ? <Button variant="ghost" onClick={() => window.confirm('Quitter ce cours ?') && void leave()}>Quitter le cours</Button>
-            : <Button loading={busy} onClick={() => void enroll()}>S’inscrire à ce cours</Button>
-        )}
+        <div className="row">
+          <FavoriteButton kind="course" id={course.id} title={course.title} withLabel />
+          {(enrolled || manage) && <Link className="btn btn-secondary" to={`/assistant?cours=${course.id}`}>{profile!.role === 'student' ? '🤖 Coup de pouce' : '🤖 Assistant IA'}</Link>}
+          {manage && <LiveNowButton courseId={course.id} label="🔴 Démarrer le direct" onStarted={() => setLiveKey((k) => k + 1)} />}
+          {profile!.role === 'student' && (
+            enrolled
+              ? <Button variant="ghost" onClick={() => window.confirm('Quitter ce cours ?') && void leave()}>Quitter le cours</Button>
+              : <Button loading={busy} onClick={() => void enroll()}>S’inscrire à ce cours</Button>
+          )}
+        </div>
       </header>
 
       {manage && <CourseLiveControl courseId={course.id} userId={uid} refreshKey={liveKey} />}
@@ -103,6 +114,7 @@ export function CoursePage() {
             {tab === 'lessons' && <LessonsPanel {...panelProps} />}
             {tab === 'materials' && <MaterialsPanel {...panelProps} />}
             {tab === 'exercises' && <ExercisesPanel {...panelProps} />}
+            {tab === 'quiz' && <QuizPanel {...panelProps} />}
             {tab === 'sessions' && <SessionsPanel {...panelProps} />}
             {tab === 'questions' && <QuestionsPanel {...panelProps} />}
             {tab === 'discussion' && <DiscussionPanel {...panelProps} />}

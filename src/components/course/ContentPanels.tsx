@@ -13,6 +13,8 @@ import { FileLinks, FilePicker } from '../Files';
 import { WorkCard } from '../StudentWork';
 import { openFile } from '../../lib/storage';
 import { indexSoon, isReadable } from '../../lib/ai';
+import { FavoriteButton } from '../Favorite';
+import { ReportButton } from '../Report';
 
 /** Ouvre l'assistant sur ce contenu : il répond d'après le document et cite les passages. */
 const AskLink = ({ doc, label }: { doc: string; label?: string }) => (
@@ -45,7 +47,9 @@ export function LessonsPanel({ course, manage, userId }: PanelProps) {
   const { data, error, loading, reload } = useLoad(async () => {
     const lessons = must(await supabase.from('lessons').select('*').eq('course_id', course.id).order('position')) as Lesson[];
     const done = manage ? [] : (must(await supabase.from('lesson_progress').select('lesson_id').eq('student_id', userId)) as { lesson_id: string }[]);
-    return { lessons, done: new Set(done.map((d) => d.lesson_id)) };
+    const quizzes = must(await supabase.from('quizzes').select('id, title, lesson_id').eq('course_id', course.id).eq('published', true)
+      .not('lesson_id', 'is', null)) as { id: string; title: string; lesson_id: string }[];
+    return { lessons, quizzes, done: new Set(done.map((d) => d.lesson_id)) };
   }, [course.id]);
   const [edit, setEdit] = useState<Partial<Lesson> | null>(null);
   const { run } = useAction();
@@ -91,6 +95,11 @@ export function LessonsPanel({ course, manage, userId }: PanelProps) {
                 </Button>
               )}
               {l.published && l.content && <AskLink doc={`lesson:${l.id}`} label="Questions sur cette leçon" />}
+              {data.quizzes.filter((q) => q.lesson_id === l.id).map((q) => (
+                <Link key={q.id} className="btn btn-ghost" to={`/quiz/${q.id}`}>🧠 {q.title}</Link>
+              ))}
+              <FavoriteButton kind="lesson" id={l.id} title={l.title} withLabel />
+              <ReportButton kind="lesson" id={l.id} />
             </div>
           </div>
         </details>
@@ -204,6 +213,8 @@ export function MaterialsPanel({ course, manage, userId }: PanelProps) {
                 <span><strong>{m.title}</strong><small className="muted">{m.kind === 'link' ? 'Lien externe' : fileSize(m.size_bytes)} · {formatDate(m.created_at)}</small></span>
               </button>
               {isReadable(m.file_path) && <AskLink doc={`material:${m.id}`} />}
+              <FavoriteButton kind="material" id={m.id} title={m.title} />
+              {!manage && <ReportButton kind="material" id={m.id} icon />}
               {manage && <ConfirmButton variant="ghost" message="Supprimer ce support ?" onConfirm={() => void remove(m)}>🗑️</ConfirmButton>}
             </li>
           ))}

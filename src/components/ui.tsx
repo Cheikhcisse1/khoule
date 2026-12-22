@@ -1,5 +1,5 @@
 import {
-  createContext, useCallback, useContext, useEffect, useState,
+  createContext, useCallback, useContext, useEffect, useRef, useState,
   type ButtonHTMLAttributes, type ReactNode,
 } from 'react';
 import { initials } from '../lib/format';
@@ -176,8 +176,14 @@ export function Field({ label, hint, children, required }:
 
 export function Tabs<T extends string>({ tabs, value, onChange }:
   { tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void }) {
+  // Sur téléphone, l'onglet ouvert par un lien peut être hors de l'écran : on fait défiler la barre jusqu'à lui
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const on = bar.current?.querySelector<HTMLElement>('.tab-active');
+    if (on && bar.current) bar.current.scrollLeft = on.offsetLeft - bar.current.offsetLeft - (bar.current.clientWidth - on.offsetWidth) / 2;
+  }, [value]);
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs" role="tablist" ref={bar}>
       {tabs.map((t) => (
         <button key={t.id} role="tab" aria-selected={value === t.id}
           className={`tab ${value === t.id ? 'tab-active' : ''}`} onClick={() => onChange(t.id)}>

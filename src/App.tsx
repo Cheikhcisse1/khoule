@@ -42,6 +42,8 @@ const SearchPage = lazy(() => import('./pages/SearchPage').then((m) => ({ defaul
 const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const InstructorPublicPage = lazy(() => import('./pages/InstructorPublicPage').then((m) => ({ default: m.InstructorPublicPage })));
 const LibraryPage = lazy(() => import('./pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
+const QuizPage = lazy(() => import('./pages/QuizPage').then((m) => ({ default: m.QuizPage })));
+const FavoritesPage = lazy(() => import('./pages/FavoritesPage').then((m) => ({ default: m.FavoritesPage })));
 const AssistantPage = lazy(() => import('./pages/AssistantPage').then((m) => ({ default: m.AssistantPage })));
 const SchoolSpace = lazy(() => import('./pages/SchoolSpace').then((m) => ({ default: m.SchoolSpace })));
 const AdminSchools = lazy(() => import('./pages/admin/AdminSchools').then((m) => ({ default: m.AdminSchools })));
@@ -103,6 +105,8 @@ export default function App() {
 
         {/* Commun */}
         <Route path="/cours/:id" element={<CoursePage />} />
+        <Route path="/quiz/:id" element={<QuizPage />} />
+        <Route path="/favoris" element={<FavoritesPage />} />
         <Route path="/calendrier" element={<CalendarPage />} />
         <Route path="/questions" element={<QuestionsPage />} />
         <Route path="/questions/:id" element={<QuestionDetail />} />

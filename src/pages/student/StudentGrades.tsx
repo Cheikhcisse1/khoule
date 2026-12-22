@@ -3,7 +3,8 @@ import { useAuth } from '../../auth/AuthProvider';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { fetchStudentWork } from '../../lib/queries';
-import { formatDate, score } from '../../lib/format';
+import { formatDate, score, timeAgo } from '../../lib/format';
+import { fr, on20 } from '../../lib/quiz';
 import { Badge, Card, Empty, ErrorBox, PageHeader, Progress, Spinner } from '../../components/ui';
 
 interface ProgressRow {
@@ -11,19 +12,44 @@ interface ProgressRow {
   lessons_done: number; lessons_total: number; submissions: number; assignments_total: number; average_pct: number | null;
 }
 
+interface QuizRow { quiz_id: string; score: number; max_score: number; submitted_at: string; quiz: { title: string; course: { title: string } | null } | null }
+interface Activity { kind: string; at: string; title: string; context: string | null; link: string; score: number | null; max_score: number | null }
+
+const ACTIVITY: Record<string, { icon: string; label: string }> = {
+  lesson: { icon: '📖', label: 'Leçon terminée' }, quiz: { icon: '🧠', label: 'Quiz rendu' }, submission: { icon: '📝', label: 'Devoir rendu' },
+  grade: { icon: '⭐', label: 'Note reçue' }, question: { icon: '❓', label: 'Question posée' }, enrollment: { icon: '📚', label: 'Inscription au cours' },
+};
+
+/** Un quiz par ligne, avec le meilleur résultat et le nombre de tentatives. */
+function byQuiz(rows: QuizRow[]) {
+  const map = new Map<string, QuizRow & { n: number }>();
+  for (const r of rows) {
+    if (!r.quiz) continue;
+    const best = map.get(r.quiz_id);
+    if (!best) map.set(r.quiz_id, { ...r, n: 1 });
+    else map.set(r.quiz_id, { ...(r.score / r.max_score > best.score / best.max_score ? r : best), n: best.n + 1 });
+  }
+  return [...map.values()];
+}
+
 export function StudentGrades() {
   const { profile } = useAuth();
   const uid = profile!.id;
   const { data, error, loading, reload } = useLoad(async () => {
-    const [progress, work, history] = await Promise.all([
+    const [progress, work, history, quizzes, activity] = await Promise.all([
       supabase.rpc('my_progress').then(must),
       fetchStudentWork(uid),
       supabase.from('enrollments').select('enrolled_at, status, course:courses(id,title, subject:subjects(name))')
         .eq('student_id', uid).order('enrolled_at', { ascending: false }).then(must),
+      supabase.from('quiz_attempts').select('quiz_id, score, max_score, submitted_at, quiz:quizzes(title, course:courses(title))')
+        .eq('student_id', uid).order('submitted_at', { ascending: false }).limit(500).then(must),
+      supabase.rpc('my_activity', { p_limit: 30 }).then(must),
     ]);
     return {
       progress: progress as ProgressRow[],
       graded: work.filter((w) => w.grade),
+      quizzes: byQuiz(quizzes as unknown as QuizRow[]),
+      activity: activity as Activity[],
       history: history as unknown as { enrolled_at: string; status: string; course: { id: string; title: string; subject: { name: string } } }[],
     };
   }, [uid]);
@@ -76,6 +102,38 @@ export function StudentGrades() {
             ))}
           </ul>
         ) : <p className="muted">Aucune note pour l’instant.</p>}
+      </Card>
+
+      <Card title="Mes quiz">
+        {data.quizzes.length ? (
+          <ul className="list">
+            {data.quizzes.map((q) => (
+              <li key={q.quiz_id} className="list-row">
+                <div>
+                  <Link to={`/quiz/${q.quiz_id}`}><strong>{q.quiz!.title}</strong></Link>
+                  <br /><span className="small muted">{q.quiz!.course?.title} · {q.n} tentative(s)</span>
+                </div>
+                <Badge tone={q.score / q.max_score >= 0.5 ? 'success' : 'warning'}>Meilleur : {on20(q.score, q.max_score)}</Badge>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted">Aucun quiz fait pour l’instant. Ils se trouvent dans l’onglet « Quiz » de vos cours.</p>}
+      </Card>
+
+      <Card title="Mon activité récente">
+        {data.activity.length ? (
+          <ul className="list">
+            {data.activity.map((a, i) => (
+              <li key={`${a.kind}-${a.at}-${i}`} className="list-row">
+                <div>
+                  <span aria-hidden>{ACTIVITY[a.kind]?.icon} </span><Link to={a.link}>{a.title}</Link>
+                  <br /><span className="small muted">{ACTIVITY[a.kind]?.label}{a.score !== null ? ` : ${fr(a.score)}/${fr(a.max_score!)}` : ''} · {a.context}</span>
+                </div>
+                <span className="small muted">{timeAgo(a.at)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted">Vos leçons terminées, devoirs et quiz apparaîtront ici.</p>}
       </Card>
 
       <Card title="Historique de mes cours">

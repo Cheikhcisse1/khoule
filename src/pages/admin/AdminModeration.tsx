@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { fullName, timeAgo } from '../../lib/format';
 import type { PersonName } from '../../lib/types';
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorBox, PageHeader, Spinner, Tabs, useAction } from '../../components/ui';
+import { ReportsQueue } from './ReportsQueue';
 
 type Kind = 'questions' | 'answers' | 'messages';
 interface Item {
@@ -19,6 +20,19 @@ const SELECT: Record<Kind, string> = {
 };
 
 export function AdminModeration() {
+  const [params, setParams] = useSearchParams();
+  const reports = params.get('onglet') !== 'contenus';
+  return (
+    <>
+      <PageHeader title="Modération" subtitle="Examinez les signalements, masquez ou supprimez les contenus inappropriés." />
+      <Tabs value={reports ? 'signalements' : 'contenus'} onChange={(t) => setParams({ onglet: t }, { replace: true })}
+        tabs={[{ id: 'signalements', label: '🚩 Signalements' }, { id: 'contenus', label: 'Tous les contenus' }]} />
+      {reports ? <ReportsQueue /> : <ContentQueue />}
+    </>
+  );
+}
+
+function ContentQueue() {
   const [kind, setKind] = useState<Kind>('questions');
   const [onlyHidden, setOnlyHidden] = useState(false);
   const { run } = useAction();
@@ -39,8 +53,7 @@ export function AdminModeration() {
 
   return (
     <>
-      <PageHeader title="Modération" subtitle="Masquez ou supprimez les contenus inappropriés (questions, réponses, discussions de cours)."
-        actions={<label className="check"><input type="checkbox" checked={onlyHidden} onChange={(e) => setOnlyHidden(e.target.checked)} /><span>Uniquement les contenus masqués</span></label>} />
+      <label className="check" style={{ marginBottom: '.75rem' }}><input type="checkbox" checked={onlyHidden} onChange={(e) => setOnlyHidden(e.target.checked)} /><span>Uniquement les contenus masqués</span></label>
       <Tabs value={kind} onChange={setKind} tabs={[
         { id: 'questions', label: 'Questions' }, { id: 'answers', label: 'Réponses' }, { id: 'messages', label: 'Discussions de cours' },
       ]} />

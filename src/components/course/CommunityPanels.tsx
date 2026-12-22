@@ -11,6 +11,8 @@ import {
   WEEK_ORDER, availabilitySummary, fetchAvailabilities, fitsAvailability, type Availability,
 } from '../Availability';
 import { endLiveSession, isLive, jitsiRoom } from '../LiveNow';
+import { ReportButton } from '../Report';
+import { pctOn20 } from '../../lib/quiz';
 
 // ---------------------------------------------------------------------------
 // Séances et créneaux (toute la semaine, selon les disponibilités)
@@ -375,6 +377,7 @@ export function DiscussionPanel({ course, manage, userId }: PanelProps) {
                   must(await supabase.from('messages').update({ is_hidden: !m.is_hidden }).eq('id', m.id));
                 })}>{m.is_hidden ? 'Rétablir' : 'Masquer'}</button>
               )}
+              <ReportButton kind="message" id={m.id} authorId={m.sender_id} />
             </div>
           </div>
         ))}
@@ -396,9 +399,17 @@ interface ProgressRow {
   lessons_done: number; lessons_total: number; submissions: number; assignments_total: number; average_pct: number | null;
 }
 
+interface QuizRow { student_id: string; quizzes_done: number; quizzes_total: number; best_pct: number | null }
+
 export function StudentsPanel({ course, isAdmin }: PanelProps & { isAdmin?: boolean }) {
-  const { data, error, loading, reload } = useLoad(async () =>
-    must(await supabase.rpc('course_progress', { p_course: course.id })) as ProgressRow[], [course.id]);
+  const { data, error, loading, reload } = useLoad(async () => {
+    const [rows, quiz] = await Promise.all([
+      supabase.rpc('course_progress', { p_course: course.id }).then(must),
+      supabase.rpc('course_quiz_progress', { p_course: course.id }).then(must),
+    ]);
+    const byStudent = new Map((quiz as QuizRow[]).map((q) => [q.student_id, q]));
+    return (rows as ProgressRow[]).map((r) => ({ ...r, quiz: byStudent.get(r.student_id) }));
+  }, [course.id]);
   const { run } = useAction();
   if (loading) return <Spinner />;
   if (error || !data) return <ErrorBox error={error ?? ''} onRetry={reload} />;
@@ -408,7 +419,7 @@ export function StudentsPanel({ course, isAdmin }: PanelProps & { isAdmin?: bool
     <div className="table-wrap">
       {enrollForm}
       <table className="table">
-        <thead><tr><th>Élève</th><th>Leçons</th><th>Devoirs rendus</th><th>Moyenne</th><th /></tr></thead>
+        <thead><tr><th>Élève</th><th>Leçons</th><th>Devoirs rendus</th><th>Moyenne</th><th>Quiz</th><th /></tr></thead>
         <tbody>
           {data.map((s) => (
             <tr key={s.student_id}>
@@ -416,6 +427,7 @@ export function StudentsPanel({ course, isAdmin }: PanelProps & { isAdmin?: bool
               <td style={{ minWidth: 130 }}><span className="small">{s.lessons_done}/{s.lessons_total}</span><Progress value={Number(s.lessons_done)} max={Number(s.lessons_total)} /></td>
               <td>{s.submissions}/{s.assignments_total}</td>
               <td>{s.average_pct !== null ? `${(Number(s.average_pct) / 5).toFixed(1)}/20` : '—'}</td>
+              <td>{s.quiz?.quizzes_total ? <>{s.quiz.quizzes_done}/{s.quiz.quizzes_total}{s.quiz.best_pct !== null && <><br /><span className="small muted">{pctOn20(s.quiz.best_pct)}</span></>}</> : '—'}</td>
               <td className="row">
                 <Link className="btn btn-ghost" to={`/messages?avec=${s.student_id}`}>💬</Link>
                 <ConfirmButton variant="ghost" message={`Désinscrire ${s.first_name} de ce cours ?`} onConfirm={() => void run(async () => {
