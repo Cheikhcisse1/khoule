@@ -10,7 +10,7 @@
 // (Ollama sur une machine de l'association, LM Studio, vLLM…) : AI_BASE_URL (ex. https://ia.mondomaine.sn/v1),
 // AI_MODEL, et AI_API_KEY si le serveur en demande une.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { citedNumbers, indexPending, localEmbedder, retrieve, sourcesBlock, type Cited, type Hit } from './rag.ts';
+import { citedNumbers, indexPending, localEmbedder, retrieve, sourcesBlock, withNotice, type Cited, type Hit } from './rag.ts';
 
 const ALLOWED = ['https://khoule-education.vercel.app', 'http://localhost:5173', 'http://127.0.0.1:5173'];
 const BASE_URL = (Deno.env.get('AI_BASE_URL') || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
@@ -83,7 +83,7 @@ Si une information sur le programme officiel est incertaine, dis-le.`;
 
 /** Consignes de citation ajoutées au prompt des discussions. */
 function citeRules(n: number, docTitle: string | null): string {
-  if (!n) return `\nAucun extrait de cours de la plateforme ne correspond à cette question. Si tu réponds quand même, commence par « (Réponse générale, sans document de la plateforme) » et reste prudent ; n'invente jamais de référence, de page ou de titre de document.`;
+  if (!n) return `\nAucun extrait de cours de la plateforme ne correspond à cette question. L'application signale elle-même que ta réponse est générale : ne l'écris pas. Reste prudent ; n'invente jamais de référence, de page ou de titre de document.`;
   return `\nAppuie-toi en priorité sur les sources ci-dessus${docTitle ? ` (document « ${docTitle} »)` : ''}. Quand une phrase vient d'une source, ajoute son numéro entre crochets, par exemple [1] ou [2]. N'utilise que les numéros fournis et n'invente aucune page ni aucun titre. Si les sources ne répondent pas à la question, dis-le clairement avant de répondre avec tes connaissances générales.`;
 }
 
@@ -328,10 +328,11 @@ Deno.serve(async (req) => {
       ...((hist ?? []).reverse() as Msg[]),
       { role: 'user', content: message },
     ];
-    const answer = await complete(messages, [], false, chatMode === 'tutor');
+    const written = await complete(messages, [], false, chatMode === 'tutor');
     refund = null;
     // Seules les sources réellement citées sont renvoyées, avec un lien calculé sous la RLS
-    const nums = citedNumbers(answer, hits.length);
+    const nums = citedNumbers(written, hits.length);
+    const answer = withNotice(written, hits.length, nums.length);
     let sources: Cited[] = [];
     if (nums.length) {
       const { data: links } = await caller.rpc('doc_source_links', { p_ids: nums.map((n) => hits[n - 1].source_id) });
