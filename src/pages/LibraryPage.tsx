@@ -11,7 +11,7 @@ import {
   Badge, Button, Card, ConfirmButton, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useAction, useToast,
 } from '../components/ui';
 import { FilePicker } from '../components/Files';
-import { indexSoon } from '../lib/ai';
+import { indexSoon, isReadable } from '../lib/ai';
 
 export const DOC_KINDS: Record<string, { label: string; icon: string }> = {
   annale: { label: 'Annale / sujet d’examen', icon: '📜' },
@@ -145,7 +145,7 @@ export function LibraryPage() {
                   {d.description && <small>{d.description}</small>}
                 </span>
               </button>
-              {d.file_path && /\.pdf$/i.test(d.file_path) && (
+              {isReadable(d.file_path) && (
                 <Link className="btn btn-ghost" to={`/assistant?doc=library:${d.id}`} title="Interroger ce document avec l’assistant">🤖</Link>
               )}
               {(role === 'admin' || d.uploaded_by === profile!.id) && (

@@ -58,14 +58,14 @@ function AssistantIndexCard() {
   return (
     <Card title="🤖 Assistant : contenus lus">
       <p className="small muted" style={{ marginTop: 0 }}>
-        L’assistant répond d’après les leçons et les PDF de la plateforme et cite ses sources. Les nouveaux contenus
+        L’assistant répond d’après les leçons, les PDF et les PowerPoint de la plateforme et cite ses sources. Les nouveaux contenus
         sont préparés automatiquement après chaque dépôt.
       </p>
       <ul className="small" style={{ margin: '0 0 .7rem', paddingLeft: '1.1rem' }}>
         {(data ?? []).map((r) => <li key={r.status}><strong>{r.sources}</strong> {INDEX_LABEL[r.status] ?? r.status}{r.status === 'indexed' ? ` (${r.chunks} passages)` : ''}</li>)}
         {data && data.length === 0 && <li>Aucun contenu pour le moment.</li>}
       </ul>
-      <Button variant="secondary" loading={busy} disabled={!waiting} onClick={() => void run(async () => {
+      <Button variant="secondary" loading={busy} onClick={() => void run(async () => {
         try {
           const r = await indexContent((p) => setLeft(p.left), true);
           toast(`${r.indexed} contenu(s) préparé(s)${r.left ? `, ${r.left} restant(s) : relancez` : ''}${r.errors ? `, ${r.errors} erreur(s)` : ''}.`);

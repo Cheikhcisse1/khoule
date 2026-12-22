@@ -207,10 +207,12 @@ Pensez à ajouter l'URL de production dans les *Redirect URLs* de Supabase.
   tourne **sous la RLS de l'utilisateur** : un élève ne retrouve que les contenus qu'il peut lire. Les réponses citent
   leurs sources `[1]` (titre, page, lien) ; seules les sources réellement citées sont affichées. Case « Uniquement
   d'après les cours » : sans passage trouvé, refus explicite sans appeler l'IA. Bouton 🤖 « Interroger ce document »
-  sur les leçons, les PDF des cours et de la bibliothèque (`/assistant?doc=library:<id>`).
+  sur les leçons, les PDF et PowerPoint des cours et de la bibliothèque (`/assistant?doc=library:<id>`).
 - Indexation : un déclencheur met chaque contenu créé ou modifié en attente (`doc_sources`) ; le site lance
   l'indexation en arrière-plan après chaque dépôt (`mode: 'index'`), et l'admin peut la relancer depuis le tableau de
   bord. Texte des PDF extrait avec `unpdf` (15 Mo et 80 pages maximum ; un PDF scanné sans texte est marqué « non lisible »).
+  PowerPoint `.pptx` : texte des diapositives affichées (40 Mo et 200 diapositives maximum), sans les notes ni les diapositives masquées ;
+  la « page » citée est le numéro de la diapositive. L'ancien format `.ppt` n'est pas lu.
 - **Fournisseur interchangeable** : Groq par défaut ; pour un serveur compatible OpenAI (Ollama, LM Studio, vLLM),
   définir les secrets `AI_BASE_URL` (ex. `https://ia.exemple.sn/v1`), `AI_MODEL` et, si besoin, `AI_API_KEY`.
 - Quotas quotidiens (offre gratuite Groq) : 30 questions par élève, 100 par intervenant (`AI_LIMIT_STUDENT`,

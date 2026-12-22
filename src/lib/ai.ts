@@ -9,6 +9,9 @@ export interface AiSource { n: number; source_id: string; kind: 'lesson' | 'mate
 
 export interface AiChatReply { answer: string; thread: string; sources: AiSource[]; grounded: boolean; remaining: number | null }
 
+/** Fichiers dont l'assistant sait lire le texte. */
+export const isReadable = (path: string | null) => /\.(pdf|pptx)$/i.test(path ?? '');
+
 /** Lien vers le contenu cité. */
 export const sourceLink = (s: AiSource) => s.course_id ? `/cours/${s.course_id}` : s.kind === 'library' ? '/documents' : null;
 export const SOURCE_KIND: Record<AiSource['kind'], string> = { lesson: 'Leçon', material: 'Support de cours', library: 'Document' };
@@ -33,7 +36,7 @@ const MESSAGES: Record<string, string> = {
   not_found: 'Copie introuvable.',
   doc_not_found: 'Ce document est introuvable ou ne vous est pas accessible.',
   doc_not_indexed: 'Ce document est en cours de préparation pour l’assistant. Réessayez dans quelques minutes.',
-  doc_unreadable: 'L’assistant ne peut pas lire ce document (seuls les leçons et les PDF contenant du texte sont lus).',
+  doc_unreadable: 'L’assistant ne peut pas lire ce document (seuls les leçons, les PDF et les PowerPoint .pptx contenant du texte sont lus).',
   no_embeddings: 'La recherche dans les cours n’est pas disponible sur ce serveur.',
 };
 
@@ -56,7 +59,7 @@ let indexing: Promise<IndexResult> | null = null;
 
 /** Prépare les nouveaux contenus pour l'assistant (leçons, PDF). Le serveur ne fait qu'une petite étape
  *  par appel : on le rappelle jusqu'à ce que tout soit prêt. Une seule boucle à la fois par onglet.
- *  `retry` (admin) : reprend d'abord les contenus en erreur. */
+ *  `retry` (admin) : reprend d'abord les contenus en erreur et les PowerPoint jamais lus. */
 export function indexContent(onProgress?: (r: IndexResult) => void, retry = false): Promise<IndexResult> {
   indexing ??= indexLoop(onProgress, retry).finally(() => { indexing = null; });
   return indexing;

@@ -126,7 +126,7 @@ export function AssistantPage() {
     missing: 'Ce document est introuvable ou ne vous est pas accessible.',
     pending: 'Ce document est en cours de préparation pour l’assistant : revenez dans quelques minutes.',
     indexing: 'Ce document est en cours de préparation pour l’assistant : revenez dans quelques minutes.',
-    skipped: 'L’assistant ne peut pas lire ce document (seuls les leçons et les PDF contenant du texte sont lus ; un PDF scanné n’a pas de texte).',
+    skipped: 'L’assistant ne peut pas lire ce document (seuls les leçons, les PDF et les PowerPoint .pptx contenant du texte sont lus ; un PDF scanné n’a pas de texte).',
     error: 'La lecture de ce document a échoué. Prévenez l’intervenant qui l’a déposé.',
   } as Record<string, string>)[data.docState] : null;
   const suggestions = doc
