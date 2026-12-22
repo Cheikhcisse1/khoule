@@ -15,12 +15,20 @@ export async function deleteVideo(id: string) {
 
 const HELP: Record<VideoStatus, string> = {
   draft: 'Vous seul et l’administration voyez cette vidéo.', pending: 'L’administration doit l’examiner avant sa publication.',
-  approved: 'L’administration l’a acceptée : publiez-la quand vous voulez.', published: 'Visible par les élèves.',
+  approved: 'L’administration l’a acceptée : publiez-la quand vous voulez.', published: 'Visible par tous les élèves inscrits sur le site.',
   rejected: 'Cette vidéo n’a pas été acceptée.', archived: 'Retirée de la bibliothèque, mais conservée.',
 };
 
+/** Phrase affichée à côté du statut. Une vidéo « réservée aux cours » n'est vue que par les élèves des cours où elle a été ajoutée. */
+function helpFor(video: Video, courses: number, admin: boolean) {
+  if (video.status !== 'published' || video.visibility === 'all') return HELP[video.status];
+  if (courses) return courses > 1 ? `Visible seulement par les élèves des ${courses} cours où elle est ajoutée.` : 'Visible seulement par les élèves du cours où elle est ajoutée.';
+  // Un auteur ne lit que les liens de ses propres cours : on n'affirme rien sur ceux des autres
+  return `${admin ? 'Aucun élève ne la voit encore : elle est réservée à des cours, mais n’est ajoutée à aucun.' : 'Réservée à des cours, mais vous ne l’avez ajoutée à aucun des vôtres.'} Choisissez-en un avec « Utiliser dans mes cours ».`;
+}
+
 /** Statut d'une vidéo et actions permises à son auteur ou à l'administration. La base vérifie chaque changement. */
-export function VideoStatusPanel({ video, onChange }: { video: Video; onChange: () => Promise<unknown> | void }) {
+export function VideoStatusPanel({ video, courses, onChange }: { video: Video; courses: number; onChange: () => Promise<unknown> | void }) {
   const { profile } = useAuth();
   const navigate = useNavigate();
   const { busy, run } = useAction();
@@ -45,7 +53,7 @@ export function VideoStatusPanel({ video, onChange }: { video: Video; onChange: 
 
   return (
     <Card className="video-status">
-      <div className="row"><Badge tone={VIDEO_STATUS[s].tone}>{VIDEO_STATUS[s].label}</Badge><span className="small muted">{HELP[s]}</span></div>
+      <div className="row"><Badge tone={VIDEO_STATUS[s].tone}>{VIDEO_STATUS[s].label}</Badge><span className="small muted">{helpFor(video, courses, admin)}</span></div>
       {video.review_note && <div className="warn-box" style={{ marginTop: '.6rem' }}><strong>{s === 'rejected' ? 'Motif du refus' : 'Corrections demandées'} :</strong> {video.review_note}</div>}
       <div className="row" style={{ marginTop: '.75rem' }}>
         {admin ? (
