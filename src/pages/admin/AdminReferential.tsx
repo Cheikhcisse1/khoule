@@ -3,6 +3,7 @@ import { must, supabase } from '../../lib/supabase';
 import { loadRefData, useLoad } from '../../lib/hooks';
 import { CYCLES } from '../../lib/format';
 import type { SchoolClass, Subject } from '../../lib/types';
+import { loadCategories } from '../../lib/videos';
 import { Icon } from '../../components/Icon';
 import { Button, Card, ConfirmButton, ErrorBox, Field, Modal, PageHeader, Spinner, useAction } from '../../components/ui';
 
@@ -98,6 +99,8 @@ export function AdminReferential() {
         </div>
       </Card>
 
+      <VideoCategories />
+
       {editClass && (
         <Modal open onClose={() => setEditClass(null)} title={editClass.id ? 'Modifier la classe' : 'Nouvelle classe'}>
           <form className="form" onSubmit={saveClass}>
@@ -125,5 +128,47 @@ export function AdminReferential() {
         </Modal>
       )}
     </>
+  );
+}
+
+/** Catégories pédagogiques des cours vidéo. Supprimer une catégorie laisse ses vidéos en place, sans catégorie. */
+function VideoCategories() {
+  const { data, error, loading, reload } = useLoad(() => loadCategories(true), []);
+  const { busy, run } = useAction();
+  const [edit, setEdit] = useState<{ id?: number; name: string; sort_order: number } | null>(null);
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      const row = { name: edit!.name.trim(), sort_order: edit!.sort_order };
+      if (edit!.id) must(await supabase.from('video_categories').update(row).eq('id', edit!.id));
+      else must(await supabase.from('video_categories').insert(row));
+      setEdit(null); await reload();
+    }, 'Catégorie enregistrée.');
+  };
+  return (
+    <Card title="Catégories des cours vidéo" actions={<Button variant="secondary" onClick={() => setEdit({ name: '', sort_order: (data?.length ?? 0) + 1 })}>+ Catégorie</Button>}>
+      {loading && !data ? <Spinner /> : error || !data ? <ErrorBox error={error ?? ''} onRetry={reload} /> : (
+        <ul className="list">
+          {data.map((c) => (
+            <li key={c.id} className="list-row"><span>{c.name}</span>
+              <span className="row">
+                <button className="link" onClick={() => setEdit(c)}>Modifier</button>
+                <ConfirmButton variant="ghost" message="Supprimer cette catégorie ? Ses vidéos restent publiées, sans catégorie." onConfirm={() => void run(async () => {
+                  must(await supabase.from('video_categories').delete().eq('id', c.id)); await reload();
+                }, 'Catégorie supprimée.')} aria-label={`Supprimer : ${c.name}`} title="Supprimer"><Icon name="delete" /></ConfirmButton>
+              </span></li>
+          ))}
+        </ul>
+      )}
+      {edit && (
+        <Modal open onClose={() => setEdit(null)} title={edit.id ? 'Modifier la catégorie' : 'Nouvelle catégorie'}>
+          <form className="form" onSubmit={save}>
+            <Field label="Nom" required><input value={edit.name} maxLength={60} required onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+            <Field label="Ordre"><input type="number" value={edit.sort_order} onChange={(e) => setEdit({ ...edit, sort_order: Number(e.target.value) })} /></Field>
+            <div className="modal-actions"><Button type="submit" loading={busy}>Enregistrer</Button></div>
+          </form>
+        </Modal>
+      )}
+    </Card>
   );
 }

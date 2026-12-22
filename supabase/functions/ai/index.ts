@@ -299,7 +299,7 @@ Deno.serve(async (req) => {
     let doc: { id: string; title: string; kind: string } | null = null;
     if (typeof body.doc === 'string') {
       const [kind, ref] = body.doc.split(':');
-      if (!['lesson', 'material', 'library'].includes(kind) || !/^[0-9a-f-]{36}$/i.test(ref ?? '')) throw new Fail('bad_request');
+      if (!['lesson', 'material', 'library', 'video'].includes(kind) || !/^[0-9a-f-]{36}$/i.test(ref ?? '')) throw new Fail('bad_request');
       const { data: d } = await caller.from('doc_sources').select('id, title, status').eq('kind', kind).eq('ref_id', ref).maybeSingle();
       if (!d) throw new Fail('doc_not_found', 404);
       if (d.status !== 'indexed') throw new Fail(d.status === 'skipped' ? 'doc_unreadable' : 'doc_not_indexed', 409);
@@ -386,7 +386,8 @@ Deno.serve(async (req) => {
       const course = new Map(((links ?? []) as { source_id: string; course_id: string | null }[]).map((l) => [l.source_id, l.course_id]));
       sources = nums.map((n) => {
         const h = hits[n - 1];
-        return { n, source_id: h.source_id, kind: h.kind, title: h.title, page: h.page, course_id: course.get(h.source_id) ?? null };
+        return { n, source_id: h.source_id, kind: h.kind, title: h.title, page: h.page, course_id: course.get(h.source_id) ?? null,
+          ...(h.kind === 'video' ? { ref_id: h.ref_id } : {}) };
       });
     }
     await save(answer, sources.length ? sources : null);

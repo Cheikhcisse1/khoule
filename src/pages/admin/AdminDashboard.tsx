@@ -23,6 +23,7 @@ const BACKUP_TABLES = [
   'course_materials', 'lesson_progress', 'exercises', 'assignments', 'submissions', 'corrections', 'grades',
   'questions', 'answers', 'messages', 'announcements', 'library_documents',
   'quizzes', 'quiz_questions', 'quiz_answer_keys', 'quiz_attempts', 'content_reports',
+  'videos', 'video_categories', 'video_courses', 'video_resources', 'video_paths', 'video_path_items',
 ];
 
 /** Télécharge toutes les données de la plateforme dans un fichier JSON daté. */
@@ -81,12 +82,13 @@ function AssistantIndexCard() {
 
 export function AdminDashboard() {
   const { data, error, loading, reload } = useLoad(async () => {
-    const [stats, pendingStudents, reports] = await Promise.all([
+    const [stats, pendingStudents, reports, pendingVideos] = await Promise.all([
       supabase.rpc('admin_stats').then(must),
       supabase.rpc('pending_students_count').then(must),
       supabase.from('content_reports').select('id', { count: 'exact', head: true }).eq('status', 'open').then((r) => { must(r); return r.count ?? 0; }),
+      supabase.from('videos').select('id', { count: 'exact', head: true }).eq('status', 'pending').then((r) => r.count ?? 0),
     ]);
-    return { ...(stats as Stats), pending_students: Number(pendingStudents), reports };
+    return { ...(stats as Stats), pending_students: Number(pendingStudents), reports, pendingVideos };
   }, []);
   const { busy, run } = useAction();
   if (loading) return <Spinner />;
@@ -103,6 +105,12 @@ export function AdminDashboard() {
         <div className="alert alert-info">
           <span><Icon name="group" /> <strong>{data.pending_students}</strong> compte(s) élève en attente de validation.</span>
           <Link to="/admin/utilisateurs" className="btn btn-primary">Valider</Link>
+        </div>
+      )}
+      {data.pendingVideos > 0 && (
+        <div className="alert alert-info">
+          <span><Icon name="movie" /> <strong>{data.pendingVideos}</strong> vidéo(s) de cours à valider.</span>
+          <Link to="/videos?espace=validation" className="btn btn-primary">Examiner</Link>
         </div>
       )}
       {data.pending_instructors > 0 && (

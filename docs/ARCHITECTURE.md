@@ -62,7 +62,9 @@ enrollments (élève ↔ cours)   messages (direct ou fil de cours)   notificati
   aux bonnes réponses (`quiz_answer_keys`, table que l'élève ne peut pas lire) et enregistre la tentative (`quiz_attempts`).
   Toutes les écritures passent par des fonctions (`save_quiz`, `publish_quiz`, `submit_quiz`).
 * `favorites` : visibles de leur seul propriétaire. `content_reports` : créés par les utilisateurs, lus par l'administration seulement,
-  effacés 12 mois après traitement. L'historique (`my_activity()`) est calculé à partir des données existantes, sans suivi ajouté.
+  effacés 12 mois après traitement. L'historique (`my_activity()`) est calculé à partir des données existantes.
+* **Cours vidéo** (`videos`, `video_courses`, `video_resources`, `video_paths`, `video_progress`) : une vidéo validée par l'administration
+  peut être reliée à plusieurs cours et leçons. Détails dans [MODULE-VIDEO.md](MODULE-VIDEO.md).
 
 ## 4. Sécurité
 
@@ -79,6 +81,7 @@ enrollments (élève ↔ cours)   messages (direct ou fil de cours)   notificati
   * `submissions/{student_id}/{assignment_id}/…` : élève propriétaire (écriture), intervenant du cours (lecture)
   * `corrections/{submission_id}/…` : intervenant (écriture), élève concerné (lecture)
   * `avatars/{user_id}/…` : public en lecture, propriétaire en écriture
+  * `videos/{video_id}/…` : auteur et admin (écriture) ; lecture selon le statut et la visibilité de la vidéo
 * Téléchargements via URL signées à durée courte (60 s).
 
 ## 5. Temps réel et notifications

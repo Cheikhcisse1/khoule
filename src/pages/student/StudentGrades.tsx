@@ -19,7 +19,7 @@ interface Activity { kind: string; at: string; title: string; context: string | 
 
 const ACTIVITY: Record<string, { icon: IconName; label: string }> = {
   lesson: { icon: 'menu_book', label: 'Leçon terminée' }, quiz: { icon: 'quiz', label: 'Quiz rendu' }, submission: { icon: 'assignment', label: 'Devoir rendu' },
-  grade: { icon: 'star', label: 'Note reçue' }, question: { icon: 'help', label: 'Question posée' }, enrollment: { icon: 'menu_book', label: 'Inscription au cours' },
+  grade: { icon: 'star', label: 'Note reçue' }, question: { icon: 'help', label: 'Question posée' }, video: { icon: 'movie', label: 'Vidéo terminée' }, enrollment: { icon: 'menu_book', label: 'Inscription au cours' },
 };
 
 /** Un quiz par ligne, avec le meilleur résultat et le nombre de tentatives. */

@@ -45,6 +45,7 @@ export function InstructorDashboard() {
         actions={<>
           {data.assignments.length > 0 && <LiveNowButton onStarted={reload} />}
           <Link to="/documents" className="btn btn-secondary"><Icon name="upload_file" /> Déposer un document / une annale</Link>
+          <Link to="/videos/nouvelle" className="btn btn-secondary"><Icon name="movie" /> Ajouter une vidéo de cours</Link>
           <Link to="/intervenant/cours" className="btn btn-primary">+ Nouveau cours</Link>
         </>} />
       <LiveControl sessions={data.live} onEnded={reload} />

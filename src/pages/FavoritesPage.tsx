@@ -14,11 +14,12 @@ interface Fav {
 
 const GROUPS: { kind: FavoriteKind; label: string; icon: IconName }[] = [
   { kind: 'course', label: 'Cours', icon: 'menu_book' }, { kind: 'lesson', label: 'Leçons', icon: 'menu_book' }, { kind: 'quiz', label: 'Quiz', icon: 'quiz' },
+  { kind: 'video', label: 'Cours vidéo', icon: 'movie' },
   { kind: 'material', label: 'Supports de cours', icon: 'folder_open' }, { kind: 'library', label: 'Documents & annales', icon: 'history_edu' },
 ];
 
 const linkOf = (f: Fav) => f.kind === 'course' ? `/cours/${f.course_id}` : f.kind === 'lesson' ? `/cours/${f.course_id}?onglet=lessons`
-  : f.kind === 'quiz' ? `/quiz/${f.ref_id}` : null;
+  : f.kind === 'quiz' ? `/quiz/${f.ref_id}` : f.kind === 'video' ? `/videos/${f.ref_id}` : null;
 
 export function FavoritesPage() {
   const { data, error, loading, reload } = useLoad(async () => must(await supabase.rpc('my_favorites')) as Fav[], []);
@@ -35,7 +36,7 @@ export function FavoritesPage() {
     <>
       <PageHeader title="Mes favoris" subtitle="Les contenus que vous avez mis de côté. Vous seul les voyez." />
       {data.length === 0 && (
-        <Card><Empty icon="star" title="Aucun favori pour le moment">Touchez l’étoile sur un cours, une leçon, un quiz ou un document pour le retrouver ici.</Empty></Card>
+        <Card><Empty icon="star" title="Aucun favori pour le moment">Touchez l’étoile sur un cours, une leçon, un quiz, une vidéo ou un document pour le retrouver ici.</Empty></Card>
       )}
       {GROUPS.map((g) => {
         const items = data.filter((f) => f.kind === g.kind);

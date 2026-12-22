@@ -19,7 +19,7 @@ import { FavoriteButton } from '../Favorite';
 import { ReportButton } from '../Report';
 
 /** Ouvre l'assistant sur ce contenu : il répond d'après le document et cite les passages. */
-const AskLink = ({ doc, label }: { doc: string; label?: string }) => (
+export const AskLink = ({ doc, label }: { doc: string; label?: string }) => (
   <Link className="btn btn-ghost" to={`/assistant?doc=${doc}`} title="Interroger ce document avec l’assistant" aria-label="Interroger ce document avec l’assistant"><Icon name="smart_toy" />{label ? ` ${label}` : ''}</Link>
 );
 
@@ -51,7 +51,10 @@ export function LessonsPanel({ course, manage, userId }: PanelProps) {
     const done = manage ? [] : (must(await supabase.from('lesson_progress').select('lesson_id').eq('student_id', userId)) as { lesson_id: string }[]);
     const quizzes = must(await supabase.from('quizzes').select('id, title, lesson_id').eq('course_id', course.id).eq('published', true)
       .not('lesson_id', 'is', null)) as { id: string; title: string; lesson_id: string }[];
-    return { lessons, quizzes, done: new Set(done.map((d) => d.lesson_id)) };
+    // Une erreur ici ne doit pas empêcher de lire les leçons
+    const videos = ((await supabase.from('video_courses').select('lesson_id, video:videos(id, title, status)').eq('course_id', course.id)
+      .not('lesson_id', 'is', null)).data ?? []) as unknown as { lesson_id: string; video: { id: string; title: string; status: string } | null }[];
+    return { lessons, quizzes, videos: videos.filter((v) => v.video?.status === 'published'), done: new Set(done.map((d) => d.lesson_id)) };
   }, [course.id]);
   const [edit, setEdit] = useState<Partial<Lesson> | null>(null);
   const { run } = useAction();
@@ -97,6 +100,9 @@ export function LessonsPanel({ course, manage, userId }: PanelProps) {
                 </Button>
               )}
               {l.published && l.content && <AskLink doc={`lesson:${l.id}`} label="Questions sur cette leçon" />}
+              {data.videos.filter((v) => v.lesson_id === l.id).map((v) => (
+                <Link key={v.video!.id} className="btn btn-ghost" to={`/videos/${v.video!.id}`}><Icon name="movie" /> {v.video!.title}</Link>
+              ))}
               {data.quizzes.filter((q) => q.lesson_id === l.id).map((q) => (
                 <Link key={q.id} className="btn btn-ghost" to={`/quiz/${q.id}`}><Icon name="quiz" /> {q.title}</Link>
               ))}
