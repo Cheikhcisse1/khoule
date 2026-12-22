@@ -6,6 +6,7 @@ import { useLoad, useRefData } from '../../lib/hooks';
 import { useMySchools } from '../../lib/schools';
 import { fetchCourses } from '../../lib/queries';
 import type { Course, SchoolProgram } from '../../lib/types';
+import { Icon } from '../../components/Icon';
 import { Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useAction } from '../../components/ui';
 import { COURSE_FORMAT } from '../../lib/format';
 import { CourseCard } from '../../components/CourseBits';
@@ -46,7 +47,7 @@ export function InstructorCourses() {
       {data.courses.length ? (
         <div className="course-grid">{data.courses.map((c) => <CourseCard key={c.id} course={c} />)}</div>
       ) : (
-        <Card><Empty icon="📚" title="Aucun cours pour l’instant" /></Card>
+        <Card><Empty icon="menu_book" title="Aucun cours pour l’instant" /></Card>
       )}
       {open && <NewCourseModal pairs={data.pairs} schools={data.schools} instructorId={uid} onClose={() => setOpen(false)} />}
     </>
@@ -89,7 +90,7 @@ export function NewCourseModal({ pairs, schools = [], instructorId, onClose }:
           <Field label="Pour" hint="Un cours d’établissement n’est visible que de ses étudiants validés (et de la filière choisie)">
             <select value={target} onChange={(e) => { setTarget(e.target.value); setF({ ...f, class_id: '', subject_id: '', program_id: '' }); }}>
               {pairs.length > 0 && <option value="">Khoulé Éducation (cours communautaire)</option>}
-              {schools.map((s) => <option key={s.school_id} value={s.school_id}>🏫 {s.school?.name}</option>)}
+              {schools.map((s) => <option key={s.school_id} value={s.school_id}><Icon name="apartment" /> {s.school?.name}</option>)}
             </select>
           </Field>
         )}

@@ -5,6 +5,7 @@ import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { fetchUpcomingSessions } from '../../lib/queries';
 import { COURSE_STATUS } from '../../lib/format';
+import { Icon } from '../../components/Icon';
 import { Badge, Card, Empty, ErrorBox, PageHeader, Spinner, StatCard } from '../../components/ui';
 import { SessionItem } from '../../components/CourseBits';
 import { AvailabilityList, fetchAvailabilities } from '../../components/Availability';
@@ -40,10 +41,10 @@ export function InstructorDashboard() {
 
   return (
     <>
-      <PageHeader title={`Bonjour ${profile!.first_name} 👋`} subtitle="Merci de contribuer à la réussite des élèves de Khoulé."
+      <PageHeader title={`Bonjour ${profile!.first_name} 👋`} pageTitle="Tableau de bord" subtitle="Merci de contribuer à la réussite des élèves de Khoulé."
         actions={<>
           {data.assignments.length > 0 && <LiveNowButton onStarted={reload} />}
-          <Link to="/documents" className="btn btn-secondary">📤 Déposer un document / une annale</Link>
+          <Link to="/documents" className="btn btn-secondary"><Icon name="upload_file" /> Déposer un document / une annale</Link>
           <Link to="/intervenant/cours" className="btn btn-primary">+ Nouveau cours</Link>
         </>} />
       <LiveControl sessions={data.live} onEnded={reload} />
@@ -55,10 +56,10 @@ export function InstructorDashboard() {
       )}
 
       <div className="stats">
-        <StatCard icon="📚" label="Cours" value={data.stats.length} />
-        <StatCard icon="🎒" label="Élèves suivis" value={sum('students')} tone="blue" />
-        <StatCard icon="✅" label="Copies à corriger" value={sum('pending_submissions')} tone="gold" />
-        <StatCard icon="❓" label="Questions en attente" value={sum('open_questions')} tone="clay" />
+        <StatCard icon="menu_book" label="Cours" value={data.stats.length} />
+        <StatCard icon="group" label="Élèves suivis" value={sum('students')} tone="blue" />
+        <StatCard icon="task_alt" label="Copies à corriger" value={sum('pending_submissions')} tone="gold" />
+        <StatCard icon="help" label="Questions en attente" value={sum('open_questions')} tone="clay" />
       </div>
 
       <div className="grid-dash">
@@ -81,7 +82,7 @@ export function InstructorDashboard() {
                 </tbody>
               </table>
             </div>
-          ) : <Empty icon="📚" title="Vous n’avez pas encore de cours"><Link to="/intervenant/cours">Créer mon premier cours</Link></Empty>}
+          ) : <Empty icon="menu_book" title="Vous n’avez pas encore de cours"><Link to="/intervenant/cours">Créer mon premier cours</Link></Empty>}
         </Card>
 
         <Card title="Prochaines séances" actions={<Link to="/calendrier">Calendrier →</Link>}>
@@ -95,7 +96,7 @@ export function InstructorDashboard() {
           ) : <p className="muted">L’administration ne vous a pas encore affecté de classe. Vous serez notifié.</p>}
         </Card>
 
-        <Card title="📆 Mes disponibilités" actions={<Link to="/profil#disponibilites">Modifier →</Link>}>
+        <Card title="Mes disponibilités" actions={<Link to="/profil#disponibilites">Modifier →</Link>}>
           {data.availabilities.length ? <AvailabilityList slots={data.availabilities} />
             : <p className="muted">Indiquez vos créneaux libres dans la semaine pour que l’administration puisse planifier vos cours.
               <br /><Link to="/profil#disponibilites">Ajouter mes disponibilités</Link></p>}

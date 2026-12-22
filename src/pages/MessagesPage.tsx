@@ -103,7 +103,7 @@ export function MessagesPage() {
         ? 'Échangez avec vos intervenants. Restez poli et ne partagez pas d’informations personnelles.' : undefined} />
       <div className={`messenger ${partnerId ? 'has-thread' : ''}`}>
         <aside className="conv-list">
-          <input className="conv-search" placeholder="Rechercher un contact…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <input className="conv-search" aria-label="Rechercher un contact" placeholder="Rechercher un contact…" value={filter} onChange={(e) => setFilter(e.target.value)} />
           {filter ? (
             <ul>
               {filtered.slice(0, 30).map((c) => (
@@ -141,7 +141,7 @@ export function MessagesPage() {
                 <div><strong>{fullName(partner)}</strong><br /><small className="muted">{partner ? labels[partner.id] : ''}</small></div>
               </header>
               <div className="chat-scroll">
-                {thread.length === 0 && <Empty icon="👋" title="Démarrez la conversation" />}
+                {thread.length === 0 && <Empty icon="chat" title="Démarrez la conversation" />}
                 {thread.map((m) => (
                   <div key={m.id} className={`bubble-row ${m.sender_id === uid ? 'mine' : ''}`}>
                     <div className="bubble">
@@ -159,7 +159,7 @@ export function MessagesPage() {
               </form>
             </>
           ) : (
-            <Empty icon="💬" title="Sélectionnez une conversation" />
+            <Empty icon="chat" title="Sélectionnez une conversation" />
           )}
         </section>
       </div>

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { must, supabase } from '../lib/supabase';
 import { useLoad } from '../lib/hooks';
 import { DAYS } from '../lib/format';
+import { Icon } from './Icon';
 import { Badge, Button, ConfirmButton, Field, Spinner, useAction } from './ui';
 
 export interface Availability {
@@ -53,11 +54,11 @@ export function AvailabilityList({ slots, onDelete }: { slots: Availability[]; o
           <span className="avail-slots">
             {slots.filter((s) => s.day_of_week === d).map((s) => (
               <span key={s.id} className="avail-slot">
-                🕘 {hhmm(s.start_time)}–{hhmm(s.end_time)} <Badge>{MODE_LABEL[s.mode]}</Badge>
+                <Icon name="schedule" /> {hhmm(s.start_time)}–{hhmm(s.end_time)} <Badge>{MODE_LABEL[s.mode]}</Badge>
                 {s.note && <small className="muted"> {s.note}</small>}
                 {onDelete && (
                   <ConfirmButton variant="ghost" message="Supprimer ce créneau de disponibilité ?" onConfirm={() => onDelete(s)}
-                    aria-label="Supprimer">✕</ConfirmButton>
+                    aria-label="Supprimer"><Icon name="close" /></ConfirmButton>
                 )}
               </span>
             ))}

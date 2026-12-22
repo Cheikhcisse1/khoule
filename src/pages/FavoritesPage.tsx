@@ -1,4 +1,6 @@
 import { Link } from 'react-router';
+import { Icon } from '../components/Icon';
+import type { IconName } from '../lib/icons';
 import { must, supabase } from '../lib/supabase';
 import { useLoad } from '../lib/hooks';
 import { openFile } from '../lib/storage';
@@ -10,9 +12,9 @@ interface Fav {
   file_path: string | null; url: string | null;
 }
 
-const GROUPS: { kind: FavoriteKind; label: string; icon: string }[] = [
-  { kind: 'course', label: 'Cours', icon: '📚' }, { kind: 'lesson', label: 'Leçons', icon: '📖' }, { kind: 'quiz', label: 'Quiz', icon: '🧠' },
-  { kind: 'material', label: 'Supports de cours', icon: '🗂️' }, { kind: 'library', label: 'Documents & annales', icon: '📜' },
+const GROUPS: { kind: FavoriteKind; label: string; icon: IconName }[] = [
+  { kind: 'course', label: 'Cours', icon: 'menu_book' }, { kind: 'lesson', label: 'Leçons', icon: 'menu_book' }, { kind: 'quiz', label: 'Quiz', icon: 'quiz' },
+  { kind: 'material', label: 'Supports de cours', icon: 'folder_open' }, { kind: 'library', label: 'Documents & annales', icon: 'history_edu' },
 ];
 
 const linkOf = (f: Fav) => f.kind === 'course' ? `/cours/${f.course_id}` : f.kind === 'lesson' ? `/cours/${f.course_id}?onglet=lessons`
@@ -33,7 +35,7 @@ export function FavoritesPage() {
     <>
       <PageHeader title="Mes favoris" subtitle="Les contenus que vous avez mis de côté. Vous seul les voyez." />
       {data.length === 0 && (
-        <Card><Empty icon="☆" title="Aucun favori pour le moment">Touchez l’étoile ☆ sur un cours, une leçon, un quiz ou un document pour le retrouver ici.</Empty></Card>
+        <Card><Empty icon="star" title="Aucun favori pour le moment">Touchez l’étoile sur un cours, une leçon, un quiz ou un document pour le retrouver ici.</Empty></Card>
       )}
       {GROUPS.map((g) => {
         const items = data.filter((f) => f.kind === g.kind);
@@ -42,7 +44,7 @@ export function FavoritesPage() {
             <ul className="materials">
               {items.map((f) => {
                 const to = linkOf(f);
-                const body = <><span className="material-icon" aria-hidden>{g.icon}</span>
+                const body = <><span className="material-icon"><Icon name={g.icon} /></span>
                   <span><strong>{f.title}</strong>{f.context && <small className="muted">{f.context}</small>}</span></>;
                 return (
                   <li key={f.ref_id}>

@@ -13,7 +13,7 @@ export function PendingStudent() {
   const className = ref?.classes.find((c) => c.id === student?.class_id)?.name;
 
   return (
-    <AuthShell title={`Merci ${profile?.first_name ?? ''} ! ⏳`}>
+    <AuthShell title={`Merci ${profile?.first_name ?? ''} !`}>
       <p>Votre inscription est bien enregistrée{className ? <> en <b>{className}</b></> : ''}.</p>
       <p>Pour protéger les élèves, <b>chaque compte est vérifié par l’administration de Khoulé Éducation</b> avant
         de pouvoir accéder aux cours. Vous recevrez une notification dès que votre compte sera validé.</p>

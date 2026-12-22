@@ -5,7 +5,7 @@ import { must, supabase } from '../lib/supabase';
 import { useLoad } from '../lib/hooks';
 import { fullName, timeAgo } from '../lib/format';
 import type { Answer, Question } from '../lib/types';
-import { Avatar, Badge, Button, Card, Empty, ErrorBox, Field, RichText, Spinner, useAction } from '../components/ui';
+import { Avatar, Badge, Button, Card, Empty, ErrorBox, Field, RichText, Spinner, useAction, usePageTitle } from '../components/ui';
 import { ReportButton } from '../components/Report';
 
 export function QuestionDetail() {
@@ -24,6 +24,8 @@ export function QuestionDetail() {
     return { q, answers };
   }, [id]);
 
+  usePageTitle(data?.q?.title);
+
   // Réponses en temps réel
   useEffect(() => {
     const ch = supabase.channel(`answers-${id}`)
@@ -34,7 +36,7 @@ export function QuestionDetail() {
 
   if (loading) return <Spinner />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
-  if (!data?.q) return <Card><Empty icon="🔒" title="Question introuvable" /></Card>;
+  if (!data?.q) return <Card><Empty icon="lock" title="Question introuvable" /></Card>;
   const { q, answers } = data;
   const moderator = profile!.role === 'admin' || q.course.instructor_id === uid;
   const isAuthor = q.author_id === uid;

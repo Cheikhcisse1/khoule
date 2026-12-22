@@ -4,6 +4,7 @@ import { must, supabase } from '../../lib/supabase';
 import { useLoad, useRefData } from '../../lib/hooks';
 import { formatDate, fromLocalInput } from '../../lib/format';
 import type { Announcement } from '../../lib/types';
+import { Icon } from '../../components/Icon';
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorBox, Field, PageHeader, RichText, Spinner, useAction } from '../../components/ui';
 
 const AUDIENCE: Record<string, string> = { all: 'Tout le monde', students: 'Élèves', instructors: 'Intervenants', class: 'Une classe' };
@@ -55,21 +56,21 @@ export function AdminAnnouncements() {
               )}
               <Field label="Expire le" hint="Facultatif"><input type="datetime-local" value={f.expires} onChange={(e) => setF({ ...f, expires: e.target.value })} /></Field>
             </div>
-            <label className="check"><input type="checkbox" checked={f.pinned} onChange={(e) => setF({ ...f, pinned: e.target.checked })} /><span>📌 Épingler en haut</span></label>
+            <label className="check"><input type="checkbox" checked={f.pinned} onChange={(e) => setF({ ...f, pinned: e.target.checked })} /><span><Icon name="push_pin" /> Épingler en haut</span></label>
             <Button type="submit" loading={busy}>Publier</Button>
           </form>
         </Card>
         <section className="stack">
-          {data.length === 0 && <Card><Empty icon="📢" title="Aucune annonce" /></Card>}
+          {data.length === 0 && <Card><Empty icon="campaign" title="Aucune annonce" /></Card>}
           {data.map((a) => (
-            <Card key={a.id} title={<>{a.pinned && '📌 '}{a.title}</>} actions={
+            <Card key={a.id} title={<>{a.pinned && <Icon name="push_pin" />} {a.title}</>} actions={
               <>
                 <Button variant="ghost" onClick={() => void run(async () => {
                   must(await supabase.from('announcements').update({ pinned: !a.pinned }).eq('id', a.id)); await reload();
                 })}>{a.pinned ? 'Désépingler' : 'Épingler'}</Button>
                 <ConfirmButton variant="ghost" message="Supprimer cette annonce ?" onConfirm={() => void run(async () => {
                   must(await supabase.from('announcements').delete().eq('id', a.id)); await reload();
-                }, 'Annonce supprimée.')}>🗑️</ConfirmButton>
+                }, 'Annonce supprimée.')} aria-label="Supprimer" title="Supprimer"><Icon name="delete" /></ConfirmButton>
               </>
             }>
               <RichText text={a.body} />

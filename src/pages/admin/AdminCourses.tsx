@@ -5,6 +5,7 @@ import { useLoad, useRefData } from '../../lib/hooks';
 import { fetchCourses } from '../../lib/queries';
 import { COURSE_STATUS, formatDate, fullName } from '../../lib/format';
 import type { Course } from '../../lib/types';
+import { Icon } from '../../components/Icon';
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useAction } from '../../components/ui';
 import { NewCourseModal } from '../instructor/InstructorCourses';
 import { useAuth } from '../../auth/AuthProvider';
@@ -66,14 +67,14 @@ export function AdminCourses() {
                     {c.status === 'published' && <Button variant="ghost" onClick={() => void setCourseStatus(c, 'archived')}>Archiver</Button>}
                     <ConfirmButton variant="ghost" message={`Supprimer « ${c.title} » et tout son contenu ?`} onConfirm={() => void run(async () => {
                       must(await supabase.from('courses').delete().eq('id', c.id)); await reload();
-                    }, 'Cours supprimé.')}>🗑️</ConfirmButton>
+                    }, 'Cours supprimé.')} aria-label="Supprimer" title="Supprimer"><Icon name="delete" /></ConfirmButton>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      ) : <Card><Empty icon="📚" title="Aucun cours" /></Card>}
+      ) : <Card><Empty icon="menu_book" title="Aucun cours" /></Card>}
 
       {creating && !instructor && (
         <Modal open onClose={() => setCreating(false)} title="Créer un cours pour un intervenant">
@@ -84,7 +85,7 @@ export function AdminCourses() {
               {instructorIds.filter((id) => id !== me!.id).map((id) => <InstructorOption key={id} id={id} />)}
             </select>
           </Field>
-          {!instructorIds.length && <Empty icon="🧩" title="Aucun intervenant affecté"><Link to="/admin/affectations">Créer une affectation</Link></Empty>}
+          {!instructorIds.length && <Empty icon="assignment_ind" title="Aucun intervenant affecté"><Link to="/admin/affectations">Créer une affectation</Link></Empty>}
         </Modal>
       )}
       {creating && instructor && (

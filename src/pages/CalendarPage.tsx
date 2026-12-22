@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { readable } from '../lib/color';
 import { useAuth } from '../auth/AuthProvider';
 import { must, supabase } from '../lib/supabase';
 import { useLoad } from '../lib/hooks';
@@ -71,11 +72,12 @@ export function CalendarPage() {
               const today = d.toDateString() === new Date().toDateString();
               const we = d.getDay() === 0 || d.getDay() === 6;
               return (
-                <button key={d.toISOString()} onClick={() => setSelected(d.toDateString())}
+                <button key={d.toISOString()} aria-pressed={selected === d.toDateString()}
+                  aria-label={`${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}, ${items.length ? `${items.length} séance(s)` : 'aucune séance'}`} onClick={() => setSelected(d.toDateString())}
                   className={`cal-day ${out ? 'out' : ''} ${today ? 'today' : ''} ${we ? 'weekend' : ''} ${selected === d.toDateString() ? 'sel' : ''}`}>
                   <span className="cal-n">{d.getDate()}</span>
                   {items.slice(0, 3).map((s) => (
-                    <span key={s.id} className={`cal-ev ${s.status === 'cancelled' ? 'cancelled' : ''}`} style={{ background: s.course.subject?.color }}>
+                    <span key={s.id} className={`cal-ev ${s.status === 'cancelled' ? 'cancelled' : ''}`} style={{ background: readable(s.course.subject?.color ?? '#188038') }}>
                       {formatTime(s.starts_at)} {s.course.subject?.name}
                     </span>
                   ))}

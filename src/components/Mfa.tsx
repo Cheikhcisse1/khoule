@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { supabase, translateError } from '../lib/supabase';
 import { useLoad } from '../lib/hooks';
 import { AuthShell } from '../pages/AuthShell';
+import { Icon } from './Icon';
 import { Badge, Button, ConfirmButton, Field, Spinner, useAction } from './ui';
 
 /** Écran de saisie du code à 6 chiffres après le mot de passe (2FA activée). */
@@ -28,7 +29,7 @@ export function MfaChallenge() {
   };
 
   return (
-    <AuthShell title="Vérification en deux étapes 🔐"
+    <AuthShell title="Vérification en deux étapes"
       subtitle="Ouvrez votre application d’authentification (Google Authenticator, Microsoft Authenticator…) et saisissez le code à 6 chiffres.">
       <form className="form" onSubmit={submit}>
         {error && <div className="alert alert-error">{error}</div>}
@@ -73,7 +74,7 @@ export function MfaSettings() {
       setEnroll(null);
       setCode('');
       await reload();
-    }, 'Vérification en deux étapes activée ✅');
+    }, 'Vérification en deux étapes activée.');
   };
 
   const disable = (id: string) => run(async () => {
@@ -119,7 +120,7 @@ export function MfaSettings() {
     <div className="stack">
       <p>Protégez votre compte : même si quelqu’un obtient votre mot de passe, il ne pourra pas se connecter sans le code
         à 6 chiffres de votre téléphone. <b>Fortement recommandé pour les administrateurs.</b></p>
-      <div><Button onClick={() => void start()} loading={busy}>🔐 Activer la vérification en deux étapes</Button></div>
+      <div><Button onClick={() => void start()} loading={busy}><Icon name="lock" /> Activer la vérification en deux étapes</Button></div>
     </div>
   );
 }

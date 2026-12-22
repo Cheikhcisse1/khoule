@@ -66,7 +66,7 @@ export function ReportsQueue() {
         <input type="checkbox" checked={handled} onChange={(e) => setHandled(e.target.checked)} /><span>Voir les signalements déjà traités (conservés 12 mois)</span>
       </label>
       <Card>
-        {data.reports.length === 0 ? <Empty icon="🛡️" title={handled ? 'Aucun signalement traité' : 'Aucun signalement à examiner'} /> : (
+        {data.reports.length === 0 ? <Empty icon="shield" title={handled ? 'Aucun signalement traité' : 'Aucun signalement à examiner'} /> : (
           <ul className="list">
             {data.reports.map((r) => {
               const to = linkOf(r);

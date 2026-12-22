@@ -5,7 +5,9 @@ import { useLoad, useRefData } from '../../lib/hooks';
 import { fetchCourses } from '../../lib/queries';
 import { COURSE_FORMAT, formatDate } from '../../lib/format';
 import type { Course } from '../../lib/types';
-import { PlanningPanel, STATUS, iso, type Status } from '../school/VieScolaire';
+import { PlanningPanel } from '../school/PlanningPanel';
+import { STATUS, iso, type Status } from '../school/shared';
+import { Icon } from '../../components/Icon';
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useAction } from '../../components/ui';
 
 // Côté intervenant : planning de ses séances et appel de ses propres cours.
@@ -23,7 +25,7 @@ export function InstructorPlanning() {
     <>
       <PageHeader title="Planning" subtitle="Vos séances de la semaine, tous cours confondus. Programmez-les dans l’onglet « Séances » de chaque cours." />
       {data.length ? <PlanningPanel courses={data} myClasses={classes} programs={[]} />
-        : <Card><Empty icon="🗓️" title="Aucun cours pour l’instant" /></Card>}
+        : <Card><Empty icon="event_note" title="Aucun cours pour l’instant" /></Card>}
     </>
   );
 }
@@ -59,12 +61,12 @@ export function InstructorRoll() {
           {data.courses.map((c) => (
             <Card key={c.id}>
               <strong>{c.title}</strong>
-              <p className="small muted">{c.class?.name} · {COURSE_FORMAT[c.format ?? 'cours'] ?? ''}{c.school ? ` · 🏫 ${c.school.name}` : ''}{c.program ? ` · ${c.program.name}` : ''}</p>
-              <Button onClick={() => setEditing({ course: c, sheet: null })}>📋 Faire l’appel</Button>
+              <p className="small muted">{c.class?.name} · {COURSE_FORMAT[c.format ?? 'cours'] ?? ''}{c.school ? ` · ${c.school.name}` : ''}{c.program ? ` · ${c.program.name}` : ''}</p>
+              <Button onClick={() => setEditing({ course: c, sheet: null })}><Icon name="how_to_reg" /> Faire l’appel</Button>
             </Card>
           ))}
         </div>
-      ) : <Card><Empty icon="📚" title="Aucun cours pour l’instant" /></Card>}
+      ) : <Card><Empty icon="menu_book" title="Aucun cours pour l’instant" /></Card>}
 
       <h2 className="section-title">Derniers appels</h2>
       {data.sheets.length ? (
@@ -84,14 +86,14 @@ export function InstructorRoll() {
                     {course(s.course_id) && <Button variant="secondary" onClick={() => setEditing({ course: course(s.course_id)!, sheet: s })}>Modifier</Button>}
                     <ConfirmButton variant="ghost" message="Supprimer cette feuille d’appel ?" onConfirm={() => void run(async () => {
                       must(await supabase.from('attendance_sheets').delete().eq('id', s.id)); await reload();
-                    }, 'Feuille supprimée.')}>🗑️</ConfirmButton>
+                    }, 'Feuille supprimée.')} aria-label="Supprimer" title="Supprimer"><Icon name="delete" /></ConfirmButton>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      ) : <Card><Empty icon="📋" title="Aucun appel pour l’instant" /></Card>}
+      ) : <Card><Empty icon="how_to_reg" title="Aucun appel pour l’instant" /></Card>}
       {editing && <CourseRollModal course={editing.course} sheet={editing.sheet} onClose={() => setEditing(null)} onSaved={reload} />}
     </>
   );
@@ -135,7 +137,7 @@ function CourseRollModal({ course, sheet, onClose, onSaved }:
                 <span><strong>{s.last_name.toUpperCase()}</strong> {s.first_name}</span>
                 <span className="roll-choices" role="radiogroup" aria-label={`Présence de ${s.first_name} ${s.last_name}`}>
                   {(Object.keys(STATUS) as Status[]).map((k) => (
-                    <button key={k} type="button" role="radio" aria-checked={statusOf(s.profile_id) === k} title={STATUS[k].label}
+                    <button key={k} type="button" role="radio" aria-checked={statusOf(s.profile_id) === k} aria-label={STATUS[k].label} title={STATUS[k].label}
                       className={`roll-btn roll-${k} ${statusOf(s.profile_id) === k ? 'on' : ''}`}
                       onClick={() => setMarks((m) => ({ ...m, [s.profile_id]: k }))}>{STATUS[k].short}</button>
                   ))}
@@ -143,7 +145,7 @@ function CourseRollModal({ course, sheet, onClose, onSaved }:
               </li>
             ))}
           </ul>
-        ) : <Empty icon="🎒" title={course.school_id ? 'Aucun élève validé dans cette classe' : 'Aucun élève inscrit à ce cours'} />}
+        ) : <Empty icon="group" title={course.school_id ? 'Aucun élève validé dans cette classe' : 'Aucun élève inscrit à ce cours'} />}
         <p className="small muted">P = présent · A = absent · R = en retard · E = excusé</p>
         <div className="modal-actions">
           <Button type="button" variant="ghost" onClick={onClose}>Annuler</Button>

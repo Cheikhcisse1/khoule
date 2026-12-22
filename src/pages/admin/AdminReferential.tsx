@@ -3,6 +3,7 @@ import { must, supabase } from '../../lib/supabase';
 import { loadRefData, useLoad } from '../../lib/hooks';
 import { CYCLES } from '../../lib/format';
 import type { SchoolClass, Subject } from '../../lib/types';
+import { Icon } from '../../components/Icon';
 import { Button, Card, ConfirmButton, ErrorBox, Field, Modal, PageHeader, Spinner, useAction } from '../../components/ui';
 
 export function AdminReferential() {
@@ -53,7 +54,7 @@ export function AdminReferential() {
                   <button className="link" onClick={() => setEditClass(c)}>Modifier</button>
                   <ConfirmButton variant="ghost" message="Supprimer cette classe ? (impossible si des cours y sont rattachés)" onConfirm={() => void run(async () => {
                     must(await supabase.from('classes').delete().eq('id', c.id)); await reload();
-                  }, 'Classe supprimée.')}>🗑️</ConfirmButton>
+                  }, 'Classe supprimée.')} aria-label="Supprimer" title="Supprimer"><Icon name="delete" /></ConfirmButton>
                 </span>
               </li>
             ))}
@@ -68,7 +69,7 @@ export function AdminReferential() {
                   <button className="link" onClick={() => setEditSubject(s)}>Modifier</button>
                   <ConfirmButton variant="ghost" message="Supprimer cette matière ?" onConfirm={() => void run(async () => {
                     must(await supabase.from('subjects').delete().eq('id', s.id)); await reload();
-                  }, 'Matière supprimée.')}>🗑️</ConfirmButton>
+                  }, 'Matière supprimée.')} aria-label="Supprimer" title="Supprimer"><Icon name="delete" /></ConfirmButton>
                 </span>
               </li>
             ))}

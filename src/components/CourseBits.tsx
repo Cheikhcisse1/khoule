@@ -2,10 +2,12 @@ import { Link } from 'react-router';
 import type { ReactNode } from 'react';
 import { COURSE_STATUS, DAYS, formatDateTime, formatTime, fullName } from '../lib/format';
 import type { Course, CourseSession, Schedule } from '../lib/types';
+import { readable } from '../lib/color';
+import { Icon } from './Icon';
 import { Badge } from './ui';
 
 export function CourseCard({ course, footer }: { course: Course; footer?: ReactNode }) {
-  const color = course.subject?.color ?? '#1f7a4d';
+  const color = readable(course.subject?.color ?? '#188038');
   return (
     <article className="course-card" style={{ ['--accent' as string]: color }}>
       <Link to={`/cours/${course.id}`} className="course-card-link">
@@ -16,7 +18,7 @@ export function CourseCard({ course, footer }: { course: Course; footer?: ReactN
         <div className="course-card-body">
           <h3>{course.title}</h3>
           {course.description && <p className="clamp-2 muted">{course.description}</p>}
-          <p className="small">🧑‍🏫 {fullName(course.instructor)}{course.school ? ` · 🏫 ${course.school.name}` : ''}{course.program ? ` · ${course.program.name}` : ''}</p>
+          <p className="small"><Icon name="co_present" /> {fullName(course.instructor)}{course.school ? ` · ${course.school.name}` : ''}{course.program ? ` · ${course.program.name}` : ''}</p>
         </div>
       </Link>
       {(footer || course.status !== 'published') && (
@@ -45,13 +47,13 @@ export function SessionItem({ s, showCourse = true }: { s: CourseSession; showCo
           <Link to={`/cours/${s.course.id}`} className="small">{s.course.subject?.name} · {s.course.class?.code} — {s.course.title}</Link>
         )}
         <span className="small muted">
-          🕘 {formatTime(s.starts_at)} – {formatTime(s.ends_at)}{s.room ? ` · 📍 ${s.room}` : ''}
+          <Icon name="schedule" /> {formatTime(s.starts_at)} – {formatTime(s.ends_at)}{s.room && <> · <Icon name="location_on" /> {s.room}</>}
           {s.status === 'cancelled' && ' · Annulée'}{s.status === 'done' && ' · Terminée'}
         </span>
       </div>
       {s.live_url && s.status !== 'cancelled' && s.status !== 'done' && (
         <a href={s.live_url} target="_blank" rel="noopener noreferrer" className={`btn ${live ? 'btn-primary pulse' : 'btn-secondary'}`}>
-          {live ? '🔴 Rejoindre' : '🎥 Lien visio'}
+          <Icon name="videocam" /> {live ? 'Rejoindre' : 'Lien visio'}
         </a>
       )}
     </li>

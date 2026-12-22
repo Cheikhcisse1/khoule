@@ -40,7 +40,7 @@ export function QuizPage() {
 
   if (loading && !data) return <Spinner />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
-  if (!data?.quiz) return <Card><Empty icon="🔒" title="Quiz introuvable ou non accessible"><Link to="/">Retour à l’accueil</Link></Empty></Card>;
+  if (!data?.quiz) return <Card><Empty icon="lock" title="Quiz introuvable ou non accessible"><Link to="/">Retour à l’accueil</Link></Empty></Card>;
   const { quiz, questions, attempts } = data;
   const left = quiz.max_attempts === null ? null : Math.max(0, quiz.max_attempts - attempts.length);
 

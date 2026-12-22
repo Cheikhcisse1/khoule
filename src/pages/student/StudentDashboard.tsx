@@ -4,15 +4,18 @@ import { must, supabase } from '../../lib/supabase';
 import { useLoad, useRefData } from '../../lib/hooks';
 import { SESSION_SELECT, fetchStudentWork, fetchUpcomingSessions, myEnrolledCourseIds } from '../../lib/queries';
 import { formatDate, formatDateTime } from '../../lib/format';
+import type { IconName } from '../../lib/icons';
 import type { Announcement, CourseSession } from '../../lib/types';
 import { Card, ErrorBox, PageHeader, Progress, Spinner, StatCard } from '../../components/ui';
 import { DueBadge, SessionItem } from '../../components/CourseBits';
-import { Icon } from '../../components/Layout';
+import { Icon } from '../../components/Icon';
 
 interface ProgressRow {
   course_id: string; title: string; subject: string; color: string;
   lessons_done: number; lessons_total: number; average_pct: number | null;
 }
+
+interface NextStep { icon: IconName; kicker: string; title: string; to: string; cta: string; sub?: string; due?: string | null }
 
 export function StudentDashboard() {
   const { profile, student } = useAuth();
@@ -47,7 +50,7 @@ export function StudentDashboard() {
   const nextWork = [...todo].sort((a, b) => (a.assignment.due_at ?? '9999').localeCompare(b.assignment.due_at ?? '9999'))[0];
 
   // Une seule « prochaine étape » : ce que l'élève doit faire maintenant
-  const next = data.ids.length === 0
+  const next: NextStep = data.ids.length === 0
     ? { icon: 'menu_book', kicker: 'Pour commencer', title: 'Choisis les cours de ta classe', to: '/eleve/cours', cta: 'Voir les cours' }
     : nextWork
       ? { icon: 'assignment', kicker: 'Ta prochaine étape', title: nextWork.assignment.exercise?.title ?? 'Devoir à rendre',
@@ -60,7 +63,7 @@ export function StudentDashboard() {
 
   return (
     <>
-      <PageHeader title={`Bonjour ${profile!.first_name} 👋`} subtitle={className ? `Classe : ${className}` : 'Pensez à indiquer votre classe dans votre profil.'} />
+      <PageHeader title={`Bonjour ${profile!.first_name} 👋`} pageTitle="Accueil" subtitle={className ? `Classe : ${className}` : 'Pensez à indiquer votre classe dans votre profil.'} />
 
       {data.live.map((s) => (
         <div key={s.id} className="live-banner">
@@ -69,7 +72,7 @@ export function StudentDashboard() {
             <span className="small muted">{s.course?.subject?.name} · {s.course?.class?.code}
               {new Date(s.starts_at) > new Date() ? ' · commence bientôt' : ' · en cours'}</span>
           </div>
-          <a href={s.live_url!} target="_blank" rel="noopener noreferrer" className="btn btn-live">🎥 Rejoindre le cours</a>
+          <a href={s.live_url!} target="_blank" rel="noopener noreferrer" className="btn btn-live"><Icon name="videocam" /> Rejoindre le cours</a>
         </div>
       ))}
 
@@ -78,17 +81,17 @@ export function StudentDashboard() {
         <div className="next-step-text">
           <small>{next.kicker}</small>
           <strong>{next.title}</strong>
-          {'sub' in next && next.sub && <span className="small muted">{next.sub}</span>}
+          {next.sub && <span className="small muted">{next.sub}</span>}
         </div>
         {'due' in next && <DueBadge due={next.due ?? null} submitted={false} />}
         <Link to={next.to} className="btn btn-primary">{next.cta}</Link>
       </div>
 
       <div className="stats">
-        <StatCard icon="📚" label="Cours suivis" value={data.ids.length} />
-        <StatCard icon="📝" label="Devoirs à rendre" value={todo.length} tone="gold" />
-        <StatCard icon="⭐" label="Moyenne générale" value={avg !== null ? `${(avg / 5).toFixed(1)}/20` : '—'} tone="clay" />
-        <StatCard icon="📅" label="Prochaines séances" value={data.sessions.length} tone="blue" />
+        <StatCard icon="menu_book" label="Cours suivis" value={data.ids.length} />
+        <StatCard icon="assignment" label="Devoirs à rendre" value={todo.length} tone="gold" />
+        <StatCard icon="star" label="Moyenne générale" value={avg !== null ? `${(avg / 5).toFixed(1)}/20` : '—'} tone="clay" />
+        <StatCard icon="calendar_month" label="Prochaines séances" value={data.sessions.length} tone="blue" />
       </div>
 
       <div className="grid-dash">
@@ -128,7 +131,7 @@ export function StudentDashboard() {
           {data.announcements.length ? (
             <ul className="list">
               {data.announcements.map((a) => (
-                <li key={a.id}><strong>{a.pinned ? '📌 ' : ''}{a.title}</strong><p className="small clamp-2">{a.body}</p>
+                <li key={a.id}><strong>{a.pinned && <Icon name="push_pin" />} {a.title}</strong><p className="small clamp-2">{a.body}</p>
                   <span className="small muted">{formatDate(a.published_at)}</span></li>
               ))}
             </ul>

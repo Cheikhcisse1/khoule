@@ -7,6 +7,7 @@ import type { Instructor, Profile, ProfileStatus, Role, Student } from '../../li
 import { useAuth } from '../../auth/AuthProvider';
 import { STAFF_TITLES } from '../../lib/schools';
 import { availabilitySummary, fetchAvailabilities } from '../../components/Availability';
+import { Icon } from '../../components/Icon';
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, Tabs, useAction } from '../../components/ui';
 
 interface UserRow extends Profile {
@@ -139,7 +140,7 @@ export function AdminUsers() {
                   <div>
                     <h3>{fullName(u)} {u.instructor?.application_status === 'rejected' && <Badge tone="danger">Refusée</Badge>}</h3>
                     <span className="small muted">{INSTRUCTOR_TYPES[u.instructor?.instructor_type ?? 'autre']} · candidature du {formatDate(u.created_at)}
-                      {data.phones.find((p) => p.profile_id === u.id)?.phone ? ` · 📞 ${data.phones.find((p) => p.profile_id === u.id)?.phone}` : ''}</span>
+                      {data.phones.find((p) => p.profile_id === u.id)?.phone ? ` · Tél. ${data.phones.find((p) => p.profile_id === u.id)?.phone}` : ''}</span>
                   </div>
                   <div className="row">
                     <Button onClick={() => void review(u, 'approved')}>✓ Valider</Button>
@@ -160,7 +161,7 @@ export function AdminUsers() {
         </div>
       )}
 
-      {list.length === 0 ? (applications.length ? null : <Card><Empty icon="👥" title="Aucun utilisateur" /></Card>) : (
+      {list.length === 0 ? (applications.length ? null : <Card><Empty icon="group" title="Aucun utilisateur" /></Card>) : (
         <div className="table-wrap card">
           {instructorTab && applications.length > 0 && <h2 className="section-title">Intervenants validés</h2>}
           <table className="table">
@@ -183,13 +184,13 @@ export function AdminUsers() {
                         must(await supabase.from('profiles').update({ status: 'active' }).eq('id', u.id)); await reload();
                       }, `${u.first_name} peut maintenant accéder aux cours.`)}>✓ Valider</Button>
                     )}
-                    <Button variant="secondary" onClick={() => setDetail(u)}>✏️ Modifier</Button>
+                    <Button variant="secondary" onClick={() => setDetail(u)}><Icon name="edit" /> Modifier</Button>
                     {u.id !== me?.id && <>
-                      <Link className="btn btn-ghost" to={`/messages?avec=${u.id}`}>💬</Link>
+                      <Link className="btn btn-ghost" to={`/messages?avec=${u.id}`} aria-label="Écrire un message" title="Écrire un message"><Icon name="chat" /></Link>
                       {u.status === 'suspended'
                         ? <Button variant="secondary" onClick={() => void setStatus(u, 'active')}>Réactiver</Button>
                         : <ConfirmButton variant="ghost" message={`Suspendre le compte de ${fullName(u)} ?`} onConfirm={() => void setStatus(u, 'suspended')}>Suspendre</ConfirmButton>}
-                      <ConfirmButton variant="ghost" message={`Supprimer DÉFINITIVEMENT ${fullName(u)} et toutes ses données ?`} onConfirm={() => void remove(u)}>🗑️</ConfirmButton>
+                      <ConfirmButton variant="ghost" message={`Supprimer DÉFINITIVEMENT ${fullName(u)} et toutes ses données ?`} onConfirm={() => void remove(u)} aria-label="Supprimer" title="Supprimer"><Icon name="delete" /></ConfirmButton>
                     </>}
                   </td>
                 </tr>
@@ -310,7 +311,7 @@ function UserEditModal({ user, isSelf, onClose, onSaved }:
         )}
 
         <div className="modal-actions">
-          <Link className="btn btn-ghost" to={`/messages?avec=${user.id}`}>💬 Écrire</Link>
+          <Link className="btn btn-ghost" to={`/messages?avec=${user.id}`}><Icon name="chat" /> Écrire</Link>
           <Button type="button" variant="ghost" onClick={onClose}>Annuler</Button>
           <Button type="submit" loading={busy}>Enregistrer</Button>
         </div>

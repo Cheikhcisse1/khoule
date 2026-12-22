@@ -50,7 +50,7 @@ export function StudentCourses() {
         data.mine.length ? (
           <div className="course-grid">{data.mine.map((c) => <CourseCard key={c.id} course={c} />)}</div>
         ) : (
-          <Card><Empty icon="📚" title="Aucun cours suivi">
+          <Card><Empty icon="menu_book" title="Aucun cours suivi">
             <Button onClick={() => setTab('catalog')}>Découvrir les cours de ma classe</Button>
           </Empty></Card>
         )
@@ -74,7 +74,7 @@ export function StudentCourses() {
               ))}
             </div>
           ) : (
-            <Card><Empty icon="🔎" title="Aucun nouveau cours disponible pour le moment">
+            <Card><Empty icon="search" title="Aucun nouveau cours disponible pour le moment">
               Les intervenants publient régulièrement de nouveaux cours. Vous serez notifié.
             </Empty></Card>
           )}

@@ -6,6 +6,8 @@ import { guessKind, removeFile, uploadFile } from '../../lib/storage';
 import { fetchStudentWork } from '../../lib/queries';
 import { fileSize, formatDate, formatDateTime, fromLocalInput, toLocalInput } from '../../lib/format';
 import type { Assignment, Course, Exercise, Lesson, Material } from '../../lib/types';
+import { Icon } from '../Icon';
+import type { IconName } from '../../lib/icons';
 import {
   Badge, Button, ConfirmButton, Empty, ErrorBox, Field, Modal, RichText, Spinner, useAction, useToast,
 } from '../ui';
@@ -18,7 +20,7 @@ import { ReportButton } from '../Report';
 
 /** Ouvre l'assistant sur ce contenu : il répond d'après le document et cite les passages. */
 const AskLink = ({ doc, label }: { doc: string; label?: string }) => (
-  <Link className="btn btn-ghost" to={`/assistant?doc=${doc}`} title="Interroger ce document avec l’assistant">🤖{label ? ` ${label}` : ''}</Link>
+  <Link className="btn btn-ghost" to={`/assistant?doc=${doc}`} title="Interroger ce document avec l’assistant" aria-label="Interroger ce document avec l’assistant"><Icon name="smart_toy" />{label ? ` ${label}` : ''}</Link>
 );
 
 export interface PanelProps {
@@ -70,7 +72,7 @@ export function LessonsPanel({ course, manage, userId }: PanelProps) {
           <Button onClick={() => setEdit({ title: '', content: '', published: true, position: data.lessons.length + 1 })}>+ Nouvelle leçon</Button>
         </div>
       )}
-      {data.lessons.length === 0 && <Empty icon="📖" title="Aucune leçon pour le moment" />}
+      {data.lessons.length === 0 && <Empty icon="menu_book" title="Aucune leçon pour le moment" />}
       {data.lessons.map((l, i) => (
         <details key={l.id} className="lesson" open={data.lessons.length === 1}>
           <summary>
@@ -96,7 +98,7 @@ export function LessonsPanel({ course, manage, userId }: PanelProps) {
               )}
               {l.published && l.content && <AskLink doc={`lesson:${l.id}`} label="Questions sur cette leçon" />}
               {data.quizzes.filter((q) => q.lesson_id === l.id).map((q) => (
-                <Link key={q.id} className="btn btn-ghost" to={`/quiz/${q.id}`}>🧠 {q.title}</Link>
+                <Link key={q.id} className="btn btn-ghost" to={`/quiz/${q.id}`}><Icon name="quiz" /> {q.title}</Link>
               ))}
               <FavoriteButton kind="lesson" id={l.id} title={l.title} withLabel />
               <ReportButton kind="lesson" id={l.id} />
@@ -154,7 +156,7 @@ function LessonModal({ lesson, courseId, onClose, onSaved }:
 // ---------------------------------------------------------------------------
 // Supports pédagogiques
 // ---------------------------------------------------------------------------
-const KIND_ICON: Record<string, string> = { pdf: '📕', document: '📄', image: '🖼️', video: '🎬', link: '🔗' };
+const KIND_ICON: Record<string, IconName> = { pdf: 'picture_as_pdf', document: 'description', image: 'image', video: 'movie', link: 'link' };
 
 export function MaterialsPanel({ course, manage, userId }: PanelProps) {
   const { data, error, loading, reload } = useLoad(async () =>
@@ -204,18 +206,18 @@ export function MaterialsPanel({ course, manage, userId }: PanelProps) {
   return (
     <div className="stack">
       {manage && <div className="panel-actions"><Button onClick={() => setAdding(true)}>+ Ajouter des supports</Button></div>}
-      {data.length === 0 ? <Empty icon="🗂️" title="Aucun support pour ce cours" /> : (
+      {data.length === 0 ? <Empty icon="folder_open" title="Aucun support pour ce cours" /> : (
         <ul className="materials">
           {data.map((m) => (
             <li key={m.id}>
               <button className="material" onClick={() => open(m)}>
-                <span className="material-icon" aria-hidden>{KIND_ICON[m.kind]}</span>
+                <span className="material-icon"><Icon name={KIND_ICON[m.kind] ?? 'description'} /></span>
                 <span><strong>{m.title}</strong><small className="muted">{m.kind === 'link' ? 'Lien externe' : fileSize(m.size_bytes)} · {formatDate(m.created_at)}</small></span>
               </button>
               {isReadable(m.file_path) && <AskLink doc={`material:${m.id}`} />}
               <FavoriteButton kind="material" id={m.id} title={m.title} />
               {!manage && <ReportButton kind="material" id={m.id} icon />}
-              {manage && <ConfirmButton variant="ghost" message="Supprimer ce support ?" onConfirm={() => void remove(m)}>🗑️</ConfirmButton>}
+              {manage && <ConfirmButton variant="ghost" message="Supprimer ce support ?" onConfirm={() => void remove(m)} aria-label="Supprimer" title="Supprimer"><Icon name="delete" /></ConfirmButton>}
             </li>
           ))}
         </ul>
@@ -257,7 +259,7 @@ function ExercisesStudent({ course, userId }: PanelProps) {
 
   if (loading) return <Spinner />;
   if (error || !data) return <ErrorBox error={error ?? ''} onRetry={reload} />;
-  if (!data.work.length && !data.practice.length) return <Empty icon="📝" title="Pas encore d’exercice" />;
+  if (!data.work.length && !data.practice.length) return <Empty icon="assignment" title="Pas encore d’exercice" />;
 
   return (
     <div className="stack">
@@ -266,7 +268,7 @@ function ExercisesStudent({ course, userId }: PanelProps) {
       {data.practice.length > 0 && <h3 className="section-title">Exercices d’entraînement</h3>}
       {data.practice.map((ex) => (
         <details key={ex.id} className="work">
-          <summary><strong>{ex.kind === 'evaluation' ? '🧪' : '✏️'} {ex.title}</strong></summary>
+          <summary><strong><Icon name={ex.kind === 'evaluation' ? 'fact_check' : 'edit'} /> {ex.title}</strong></summary>
           <RichText text={ex.instructions} />
           {ex.attachment_path && <FileLinks bucket="course-materials" paths={[ex.attachment_path]} />}
         </details>
@@ -295,21 +297,21 @@ function ExercisesManage({ course }: PanelProps) {
   return (
     <div className="stack">
       <div className="panel-actions"><Button onClick={() => setCreating(true)}>+ Nouvel exercice / évaluation</Button></div>
-      {data.exercises.length === 0 && <Empty icon="📝" title="Aucun exercice" />}
+      {data.exercises.length === 0 && <Empty icon="assignment" title="Aucun exercice" />}
       {data.exercises.map((ex) => {
         const asg = data.assignments.filter((a) => a.exercise_id === ex.id);
         return (
           <article key={ex.id} className="work">
             <header className="work-head">
               <div>
-                <h3>{ex.kind === 'evaluation' ? '🧪 Évaluation' : '✏️ Exercice'} — {ex.title}</h3>
+                <h3><Icon name={ex.kind === 'evaluation' ? 'fact_check' : 'edit'} /> {ex.kind === 'evaluation' ? 'Évaluation' : 'Exercice'} — {ex.title}</h3>
                 <span className="small muted">Barème /{ex.max_score} · créé le {formatDate(ex.created_at)}</span>
               </div>
               <div className="row">
-                <Button variant="secondary" onClick={() => setAssigning(ex)}>📅 Donner en devoir</Button>
+                <Button variant="secondary" onClick={() => setAssigning(ex)}><Icon name="calendar_month" /> Donner en devoir</Button>
                 <ConfirmButton variant="ghost" message="Supprimer cet exercice et les devoirs associés ?" onConfirm={() => void run(async () => {
                   must(await supabase.from('exercises').delete().eq('id', ex.id)); await reload();
-                }, 'Exercice supprimé.')}>🗑️</ConfirmButton>
+                }, 'Exercice supprimé.')} aria-label="Supprimer" title="Supprimer"><Icon name="delete" /></ConfirmButton>
               </div>
             </header>
             <details className="work-details"><summary>Consignes</summary><RichText text={ex.instructions} />
@@ -318,7 +320,7 @@ function ExercisesManage({ course }: PanelProps) {
               const s = data.subs.filter((x) => x.assignment_id === a.id);
               return (
                 <div key={a.id} className="assignment-line">
-                  <span>📌 Devoir {a.due_at ? `à rendre le ${formatDateTime(a.due_at)}` : 'sans date limite'}</span>
+                  <span><Icon name="push_pin" /> Devoir {a.due_at ? `à rendre le ${formatDateTime(a.due_at)}` : 'sans date limite'}</span>
                   <span className="small muted">{s.length} copie(s) · {s.filter((x) => x.status === 'submitted').length} à corriger</span>
                   <ConfirmButton variant="ghost" message="Retirer ce devoir ? Les copies seront supprimées." onConfirm={() => void run(async () => {
                     must(await supabase.from('assignments').delete().eq('id', a.id)); await reload();

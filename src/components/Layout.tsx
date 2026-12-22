@@ -1,9 +1,11 @@
 import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../lib/supabase';
 import { fullName, timeAgo } from '../lib/format';
 import type { AppNotification, Role } from '../lib/types';
+import type { IconName } from '../lib/icons';
+import { Icon } from './Icon';
 import { Avatar, Spinner } from './ui';
 import { Logo } from './Logo';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -11,48 +13,48 @@ import { roleLabel, useMySchools } from '../lib/schools';
 import { useRefData } from '../lib/hooks';
 import { ForcePassword } from './ForcePassword';
 
-interface NavEntry { to: string; label: string; icon: string; end?: boolean; section?: string }
+/** `short` : libellé court de la barre du bas sur téléphone, qui reprend les quatre premières entrées ainsi marquées. */
+interface NavEntry { to: string; label: string; icon: IconName; short?: string; end?: boolean; section?: string }
 
-// Icônes : noms Material Symbols (liste fixe chargée dans index.html, à compléter si on en ajoute une)
 // Menus courts et groupés : l'essentiel d'abord, puis Ressources et Échanges (repère : Google Classroom)
 const NAV: Record<Role, NavEntry[]> = {
   student: [
-    { to: '/eleve', label: 'Accueil', icon: 'home', end: true },
-    { to: '/eleve/cours', label: 'Mes cours', icon: 'menu_book' },
-    { to: '/eleve/devoirs', label: 'Devoirs', icon: 'assignment' },
+    { to: '/eleve', label: 'Accueil', short: 'Accueil', icon: 'home', end: true },
+    { to: '/eleve/cours', label: 'Mes cours', short: 'Cours', icon: 'menu_book' },
+    { to: '/eleve/devoirs', label: 'Devoirs', short: 'Devoirs', icon: 'assignment' },
     { to: '/eleve/notes', label: 'Notes & progression', icon: 'insights' },
-    { to: '/assistant', label: 'Coup de pouce', icon: 'lightbulb' },
+    { to: '/assistant', label: 'Coup de pouce', short: 'Assistant', icon: 'lightbulb' },
     { to: '/documents', label: 'Documents & annales', icon: 'folder_open', section: 'Ressources' },
-    { to: '/favoris', label: 'Mes favoris', icon: 'bookmark' },
+    { to: '/favoris', label: 'Mes favoris', icon: 'star' },
     { to: '/calendrier', label: 'Calendrier', icon: 'calendar_month' },
     { to: '/questions', label: 'Questions', icon: 'help', section: 'Échanges' },
-    { to: '/messages', label: 'Messages', icon: 'chat' },
+    { to: '/messages', label: 'Messages', short: 'Messages', icon: 'chat' },
     { to: '/annonces', label: 'Annonces', icon: 'campaign' },
   ],
   instructor: [
-    { to: '/intervenant', label: 'Tableau de bord', icon: 'home', end: true },
-    { to: '/intervenant/cours', label: 'Mes cours', icon: 'menu_book' },
-    { to: '/intervenant/appel', label: 'Appel', icon: 'how_to_reg' },
+    { to: '/intervenant', label: 'Tableau de bord', short: 'Accueil', icon: 'home', end: true },
+    { to: '/intervenant/cours', label: 'Mes cours', short: 'Cours', icon: 'menu_book' },
+    { to: '/intervenant/appel', label: 'Appel', short: 'Appel', icon: 'how_to_reg' },
     { to: '/intervenant/planning', label: 'Planning', icon: 'event_note' },
-    { to: '/intervenant/corrections', label: 'Corrections', icon: 'task_alt' },
-    { to: '/assistant', label: 'Assistant IA', icon: 'smart_toy' },
-    { to: '/documents', label: 'Documents & annales', icon: 'upload_file', section: 'Ressources' },
-    { to: '/favoris', label: 'Mes favoris', icon: 'bookmark' },
+    { to: '/intervenant/corrections', label: 'Corrections', short: 'Copies', icon: 'task_alt' },
+    { to: '/assistant', label: 'Assistant IA', short: 'Assistant', icon: 'smart_toy' },
+    { to: '/documents', label: 'Documents & annales', short: 'Documents', icon: 'upload_file', section: 'Ressources' },
+    { to: '/favoris', label: 'Mes favoris', icon: 'star' },
     { to: '/calendrier', label: 'Calendrier', icon: 'calendar_month' },
     { to: '/questions', label: 'Questions', icon: 'help', section: 'Échanges' },
-    { to: '/messages', label: 'Messages', icon: 'chat' },
+    { to: '/messages', label: 'Messages', short: 'Messages', icon: 'chat' },
     { to: '/annonces', label: 'Annonces', icon: 'campaign' },
   ],
   admin: [
-    { to: '/admin', label: 'Tableau de bord', icon: 'dashboard', end: true },
-    { to: '/admin/utilisateurs', label: 'Utilisateurs', icon: 'group', section: 'Communauté' },
+    { to: '/admin', label: 'Tableau de bord', short: 'Accueil', icon: 'dashboard', end: true },
+    { to: '/admin/utilisateurs', label: 'Utilisateurs', short: 'Comptes', icon: 'group', section: 'Communauté' },
     { to: '/admin/ecoles', label: 'Établissements', icon: 'apartment' },
     { to: '/admin/affectations', label: 'Affectations', icon: 'assignment_ind' },
     { to: '/admin/annonces', label: 'Annonces', icon: 'campaign' },
-    { to: '/messages', label: 'Messages', icon: 'chat' },
-    { to: '/admin/cours', label: 'Tous les cours', icon: 'menu_book', section: 'Pédagogie' },
+    { to: '/messages', label: 'Messages', short: 'Messages', icon: 'chat' },
+    { to: '/admin/cours', label: 'Tous les cours', short: 'Cours', icon: 'menu_book', section: 'Pédagogie' },
     { to: '/documents', label: 'Documents & annales', icon: 'upload_file' },
-    { to: '/favoris', label: 'Mes favoris', icon: 'bookmark' },
+    { to: '/favoris', label: 'Mes favoris', icon: 'star' },
     { to: '/admin/referentiel', label: 'Classes & matières', icon: 'category' },
     { to: '/intervenant/corrections', label: 'Corrections & notes', icon: 'task_alt' },
     { to: '/calendrier', label: 'Calendrier', icon: 'calendar_month' },
@@ -66,10 +68,6 @@ const NAV: Record<Role, NavEntry[]> = {
 // Outils d'enseignant masqués pour un responsable d'établissement (il gère tout depuis « Mon école »)
 const LEADER_HIDDEN = ['/intervenant', '/intervenant/cours', '/intervenant/appel', '/intervenant/planning', '/intervenant/corrections'];
 
-export function Icon({ name }: { name: string }) {
-  return <span className="material-symbols-rounded" aria-hidden>{name}</span>;
-}
-
 export function Layout() {
   const { profile, student, signOut } = useAuth();
   const { data: ref } = useRefData();
@@ -78,16 +76,35 @@ export function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  useEffect(() => { setMenuOpen(false); }, [location.pathname]);
+  const nav = useNavigationType();
+  const sidebar = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const main = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    setMenuOpen(false);
+    // Nouvelle page : on repart du haut (le bouton « Précédent » garde la position du navigateur)
+    if (nav !== 'POP') window.scrollTo(0, 0);
+  }, [location.pathname, nav]);
+
+  // Menu ouvert sur téléphone : le clavier y entre, Échap le ferme et rend le focus au bouton
+  useEffect(() => {
+    if (!menuOpen) return;
+    sidebar.current?.querySelector<HTMLElement>('nav a')?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus(); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
   // « Mon école » apparaît pour les responsables d'établissement (directeur, proviseur, filière)
   const { data: mySchools } = useMySchools(profile?.id);
 
   if (!profile) return null;
-  const items = mySchools?.length
+  const items: NavEntry[] = mySchools?.length
     ? (profile.role === 'instructor'
-        ? [{ to: '/ecole', label: 'Mon école', icon: 'school' }, ...NAV.instructor.filter((i) => !LEADER_HIDDEN.includes(i.to))]
-        : [...NAV[profile.role].slice(0, 1), { to: '/ecole', label: 'Mon école', icon: 'school' }, ...NAV[profile.role].slice(1)])
+        ? [{ to: '/ecole', label: 'Mon école', short: 'École', icon: 'school' } as NavEntry, ...NAV.instructor.filter((i) => !LEADER_HIDDEN.includes(i.to))]
+        : [...NAV[profile.role].slice(0, 1), { to: '/ecole', label: 'Mon école', short: 'École', icon: 'school' } as NavEntry, ...NAV[profile.role].slice(1)])
     : NAV[profile.role];
+  const quick = items.filter((i) => i.short).slice(0, 4);
 
   const onSearch = (e: FormEvent) => {
     e.preventDefault();
@@ -96,14 +113,15 @@ export function Layout() {
 
   return (
     <div className={`shell ${menuOpen ? 'menu-open' : ''}`}>
-      <aside className="sidebar" aria-label="Navigation principale">
+      <a href="#contenu" className="skip-link" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Aller au contenu</a>
+      <aside className="sidebar" id="menu" ref={sidebar}>
         <Link to="/" className="sidebar-brand"><Logo /></Link>
-        <nav>
+        <nav aria-label="Navigation principale">
           {items.map((i) => (
             <div key={i.to}>
               {i.section && <div className="nav-section">{i.section}</div>}
               <NavLink to={i.to} end={i.end} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <span className="nav-icon material-symbols-rounded" aria-hidden>{i.icon}</span>
+                <Icon name={i.icon} />
                 {i.label}
               </NavLink>
             </div>
@@ -111,10 +129,10 @@ export function Layout() {
         </nav>
         <div className="sidebar-foot">
           <NavLink to="/profil" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-            <span className="nav-icon material-symbols-rounded" aria-hidden>account_circle</span>Mon profil
+            <Icon name="account_circle" />Mon profil
           </NavLink>
           <button className="nav-item" onClick={() => void signOut().then(() => navigate('/'))}>
-            <span className="nav-icon material-symbols-rounded" aria-hidden>logout</span>Se déconnecter
+            <Icon name="logout" />Se déconnecter
           </button>
         </div>
       </aside>
@@ -122,7 +140,6 @@ export function Layout() {
 
       <div className="main">
         <header className="topbar">
-          <button className="icon-btn menu-btn" onClick={() => setMenuOpen((o) => !o)} aria-label="Ouvrir le menu"><Icon name="menu" /></button>
           <form className="search" onSubmit={onSearch} role="search">
             <Icon name="search" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un cours, une matière, un intervenant…"
@@ -138,11 +155,22 @@ export function Layout() {
           </Link>
         </header>
         <OfflineBanner />
-        <main className="content">
+        <main className="content" id="contenu" ref={main} tabIndex={-1}>
           <ErrorBoundary resetKey={location.pathname}><Suspense fallback={<Spinner />}><Outlet /></Suspense></ErrorBoundary>
           <ForcePassword />
         </main>
       </div>
+
+      <nav className="bottom-nav" aria-label="Accès rapide">
+        {quick.map((i) => (
+          <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => (isActive ? 'active' : '')}>
+            {({ isActive }) => <><Icon name={i.icon} filled={isActive} />{i.short}</>}
+          </NavLink>
+        ))}
+        <button type="button" ref={menuButton} aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen((o) => !o)}>
+          <Icon name="menu" />Menu
+        </button>
+      </nav>
     </div>
   );
 }
@@ -184,8 +212,10 @@ function NotificationBell({ userId }: { userId: string }) {
 
   useEffect(() => {
     const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', onKey); };
   }, []);
 
   const unread = items.filter((n) => !n.read_at).length;
@@ -207,7 +237,7 @@ function NotificationBell({ userId }: { userId: string }) {
 
   return (
     <div className="bell" ref={ref}>
-      <button className="icon-btn" onClick={() => setOpen((o) => !o)} aria-label={`Notifications (${unread} non lues)`}>
+      <button className="icon-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Notifications (${unread} non lues)`}>
         <Icon name="notifications" />{unread > 0 && <span className="bell-count">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {open && (

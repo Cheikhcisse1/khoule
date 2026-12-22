@@ -6,6 +6,7 @@ import {
   QUIZ_KIND, emptyQuestion, type DraftQuestion, type Quiz, type QuizCorrect, type QuizKind, type QuizQuestion,
 } from '../../lib/quiz';
 import type { Lesson, Material } from '../../lib/types';
+import { Icon } from '../Icon';
 import { Button, ErrorBox, Field, Modal, Spinner, useAction } from '../ui';
 
 type Row = DraftQuestion & { key: number };
@@ -112,7 +113,7 @@ function EditorForm({ courseId, quiz, loaded, onClose, onSaved }: {
 
       {(loaded.lessons.length > 0 || loaded.materials.length > 0) && (
         <fieldset className="fieldset">
-          <legend>🤖 Proposer des questions</legend>
+          <legend><Icon name="smart_toy" /> Proposer des questions</legend>
           <div className="quiz-ai">
             <Field label="À partir de">
               <select value={ai.doc} onChange={(e) => setAi({ ...ai, doc: e.target.value })}>
@@ -181,7 +182,7 @@ function QuestionEditor({ q, index, count, onChange, onMove, onRemove }: {
                 onChange={(e) => onChange({ correct: e.target.checked ? [...right, i].sort((a, b) => a - b) : right.filter((x) => x !== i) })} />
               <input value={c} maxLength={300} required aria-label={`Choix ${i + 1}`} placeholder={`Choix ${i + 1}`}
                 onChange={(e) => onChange({ choices: q.choices.map((x, xi) => (xi === i ? e.target.value : x)) })} />
-              <button type="button" className="icon-btn" disabled={q.choices.length <= 2} aria-label={`Retirer le choix ${i + 1}`} onClick={() => removeChoice(i)}>✕</button>
+              <button type="button" className="icon-btn" disabled={q.choices.length <= 2} aria-label={`Retirer le choix ${i + 1}`} onClick={() => removeChoice(i)}><Icon name="close" /></button>
             </div>
           ))}
           {q.choices.length < 8 && <div><button type="button" className="link" onClick={() => onChange({ choices: [...q.choices, ''] })}>+ Ajouter un choix</button></div>}

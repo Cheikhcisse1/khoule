@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { on20, pctOn20, type Quiz, type QuizAttempt } from '../../lib/quiz';
+import { Icon } from '../Icon';
 import { Badge, Button, ConfirmButton, Empty, ErrorBox, Spinner, useAction } from '../ui';
 import { FavoriteButton } from '../Favorite';
 import { QuizEditor } from '../quiz/QuizEditor';
@@ -35,7 +36,7 @@ function QuizStudent({ course, userId }: PanelProps) {
   }, [course.id]);
   if (loading) return <Spinner />;
   if (error || !data) return <ErrorBox error={error ?? ''} onRetry={reload} />;
-  if (!data.quizzes.length) return <Empty icon="🧠" title="Pas encore de quiz">Votre intervenant en publiera pour vous entraîner.</Empty>;
+  if (!data.quizzes.length) return <Empty icon="quiz" title="Pas encore de quiz">Votre intervenant en publiera pour vous entraîner.</Empty>;
 
   return (
     <div className="stack">
@@ -82,7 +83,7 @@ function QuizManage({ course }: PanelProps) {
   return (
     <div className="stack">
       <div className="panel-actions"><Button onClick={() => setEditing('new')}>+ Nouveau quiz</Button></div>
-      {data.quizzes.length === 0 && <Empty icon="🧠" title="Aucun quiz">Écrivez vos questions, ou faites-en proposer à partir d’une leçon. La correction est automatique.</Empty>}
+      {data.quizzes.length === 0 && <Empty icon="quiz" title="Aucun quiz">Écrivez vos questions, ou faites-en proposer à partir d’une leçon. La correction est automatique.</Empty>}
       {data.quizzes.map((q) => {
         const s = data.stats.get(q.id);
         return (
@@ -98,7 +99,7 @@ function QuizManage({ course }: PanelProps) {
                 <Link className="btn btn-ghost" to={`/quiz/${q.id}`}>Aperçu</Link>
                 <ConfirmButton variant="ghost" aria-label="Supprimer le quiz"
                   message={s ? `Supprimer ce quiz et les ${s.attempts} tentative(s) des élèves ?` : 'Supprimer ce quiz ?'}
-                  onConfirm={() => void run(async () => { must(await supabase.from('quizzes').delete().eq('id', q.id)); await reload(); }, 'Quiz supprimé.')}>🗑️</ConfirmButton>
+                  onConfirm={() => void run(async () => { must(await supabase.from('quizzes').delete().eq('id', q.id)); await reload(); }, 'Quiz supprimé.')}><Icon name="delete" /></ConfirmButton>
               </div>
             </div>
             <div className="assignment-line">

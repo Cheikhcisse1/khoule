@@ -1,11 +1,21 @@
 import { Link } from 'react-router';
+import { Icon } from '../components/Icon';
 import { Logo } from '../components/Logo';
+import type { IconName } from '../lib/icons';
 
 const LEVELS = [
-  { cycle: 'Élémentaire', classes: 'CI · CP · CE1 · CE2 · CM1 · CM2', icon: '✏️' },
-  { cycle: 'Collège', classes: '6e · 5e · 4e · 3e', icon: '📐' },
-  { cycle: 'Lycée', classes: 'Seconde · Première · Terminale', icon: '🎓' },
-  { cycle: 'Supérieur (LMD)', classes: 'Licence 1 → Master 2 · cours, TD et TP', icon: '🏛️' },
+  { cycle: 'Élémentaire', classes: 'CI · CP · CE1 · CE2 · CM1 · CM2' },
+  { cycle: 'Collège', classes: '6e · 5e · 4e · 3e' },
+  { cycle: 'Lycée', classes: 'Seconde · Première · Terminale' },
+  { cycle: 'Supérieur (LMD)', classes: 'Licence 1 → Master 2 · cours, TD et TP' },
+];
+
+// Uniquement des fonctions qui existent : pas de faux cours, d'horaires ni de noms inventés
+const FEATURES: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'menu_book', title: 'Des cours et des annales', text: 'Leçons, supports et sujets d’examen, classe par classe.' },
+  { icon: 'quiz', title: 'Des quiz corrigés tout de suite', text: 'Avec une explication pour comprendre ses erreurs.' },
+  { icon: 'task_alt', title: 'Des devoirs relus par un intervenant', text: 'Une note, et surtout des conseils pour progresser.' },
+  { icon: 'lightbulb', title: 'Un coup de pouce quand on bloque', text: 'L’assistant met sur la piste sans donner la réponse.' },
 ];
 
 // Réseaux du fondateur affichés dans le pied de page (icônes : Simple Icons, licence CC0)
@@ -31,10 +41,11 @@ export function Landing() {
         <Logo />
         <nav>
           <Link to="/connexion" className="btn btn-ghost">Se connecter</Link>
-          <Link to="/inscription" className="btn btn-primary">Créer un compte</Link>
+          <Link to="/inscription" className="btn btn-primary">S’inscrire</Link>
         </nav>
       </header>
 
+      <main>
       <section className="hero">
         <div className="hero-text">
           <p className="eyebrow">Soutien scolaire communautaire · Khoulé, Sénégal</p>
@@ -49,12 +60,14 @@ export function Landing() {
             <Link to="/inscription?profil=intervenant" className="btn btn-ghost btn-lg">Je veux enseigner</Link>
           </div>
         </div>
-        <div className="hero-card" aria-hidden>
-          <div className="hero-slot"><span>Mardi</span><strong>17:30 — Mathématiques 3e</strong><small>Salle 2 · M. Diop</small></div>
-          <div className="hero-slot"><span>Jeudi</span><strong>18:00 — Français CM2</strong><small>En ligne · Mme Sow</small></div>
-          <div className="hero-slot"><span>Samedi</span><strong>10:00 — Physique-Chimie Tle</strong><small>Salle 1 · M. Ndiaye</small></div>
-          <div className="hero-badge">📝 Devoir corrigé : 16/20</div>
-        </div>
+        <ul className="hero-card" aria-label="Ce que l’on trouve sur la plateforme">
+          {FEATURES.map((f) => (
+            <li key={f.title}>
+              <Icon name={f.icon} />
+              <div><strong>{f.title}</strong><span>{f.text}</span></div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="landing-section">
@@ -62,7 +75,6 @@ export function Landing() {
         <div className="levels">
           {LEVELS.map((l) => (
             <div key={l.cycle} className="level">
-              <span className="level-icon" aria-hidden>{l.icon}</span>
               <h3>{l.cycle}</h3>
               <p>{l.classes}</p>
             </div>
@@ -95,6 +107,8 @@ export function Landing() {
           <Link to="/inscription?profil=intervenant" className="btn btn-primary btn-lg">Devenir intervenant</Link>
         </div>
       </section>
+
+      </main>
 
       <footer className="landing-foot">
         <Logo />
