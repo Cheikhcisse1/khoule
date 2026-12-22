@@ -29,9 +29,13 @@ export function localEmbedder(): Embed | null {
   return async (text: string) => Array.from(await (session ??= new ai.Session('gte-small')).run(text, { mean_pool: true, normalize: true }) as number[]);
 }
 
+/** Retire ce que PostgreSQL refuse et que certains PDF contiennent : caractères de contrôle, moitiés d'emoji. */
+// deno-lint-ignore no-control-regex
+const storable = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\p{Surrogate}/gu, '');
+
 /** Découpe un texte en morceaux d'environ CHUNK caractères, sur les fins de paragraphe ou de phrase. */
 export function chunkText(text: string, page: number | null = null): Piece[] {
-  const clean = text.replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  const clean = storable(text).replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   if (!clean) return [];
   const out: Piece[] = [];
   let start = 0;
@@ -42,7 +46,7 @@ export function chunkText(text: string, page: number | null = null): Piece[] {
       const cut = Math.max(window.lastIndexOf('\n\n'), window.lastIndexOf('. '), window.lastIndexOf('\n'));
       if (cut > 0) end = start + CHUNK / 2 + cut + 1;
     }
-    const piece = clean.slice(start, end).trim();
+    const piece = storable(clean.slice(start, end)).trim();
     if (piece.length > 20) out.push({ content: piece, page });
     if (end >= clean.length) break;
     start = Math.max(end - OVERLAP, start + 1);
@@ -90,6 +94,11 @@ async function readSource(admin: Db, kind: string, refId: string, from: number):
   if (blob.size > MAX_PDF) throw new Error('PDF trop volumineux (15 Mo maximum)');
   const { pages, next } = await pdfPages(new Uint8Array(await blob.arrayBuffer()), from);
   return { title: data.title, rows: pages.flatMap((p) => chunkText(p.text, p.page).map((c, i) => ({ ...c, position: at(p.page, i) }))), next };
+}
+
+/** Remet en attente les contenus en erreur (à la demande de l'admin). */
+export async function retryFailed(admin: Db): Promise<void> {
+  check(await admin.from('doc_sources').update({ status: 'pending', next_page: 1, attempts: 0, error: null, claimed_at: null }).eq('status', 'error'));
 }
 
 export interface StepResult { worked: boolean; indexed: number; skipped: number; errors: number; left: number }

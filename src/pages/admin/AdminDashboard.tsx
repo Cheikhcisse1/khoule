@@ -54,7 +54,7 @@ function AssistantIndexCard() {
   const { busy, run } = useAction();
   const toast = useToast();
   const [left, setLeft] = useState<number | null>(null);
-  const waiting = (data ?? []).filter((r) => r.status === 'pending' || r.status === 'indexing').reduce((n, r) => n + Number(r.sources), 0);
+  const waiting = (data ?? []).filter((r) => ['pending', 'indexing', 'error'].includes(r.status)).reduce((n, r) => n + Number(r.sources), 0);
   return (
     <Card title="🤖 Assistant : contenus lus">
       <p className="small muted" style={{ marginTop: 0 }}>
@@ -67,7 +67,7 @@ function AssistantIndexCard() {
       </ul>
       <Button variant="secondary" loading={busy} disabled={!waiting} onClick={() => void run(async () => {
         try {
-          const r = await indexContent((p) => setLeft(p.left));
+          const r = await indexContent((p) => setLeft(p.left), true);
           toast(`${r.indexed} contenu(s) préparé(s)${r.left ? `, ${r.left} restant(s) : relancez` : ''}${r.errors ? `, ${r.errors} erreur(s)` : ''}.`);
         } finally { setLeft(null); await reload(); }
       })}>Indexer maintenant{waiting ? ` (${waiting})` : ''}</Button>
