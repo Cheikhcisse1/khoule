@@ -10,7 +10,7 @@
 // (Ollama sur une machine de l'association, LM Studio, vLLM…) : AI_BASE_URL (ex. https://ia.mondomaine.sn/v1),
 // AI_MODEL, et AI_API_KEY si le serveur en demande une.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { citedNumbers, indexPending, localEmbedder, retrieve, sourcesBlock, withNotice, type Cited, type Hit } from './rag.ts';
+import { citedNumbers, indexStep, localEmbedder, retrieve, sourcesBlock, withNotice, type Cited, type Hit } from './rag.ts';
 
 const ALLOWED = ['https://khoule-education.vercel.app', 'http://localhost:5173', 'http://127.0.0.1:5173'];
 const BASE_URL = (Deno.env.get('AI_BASE_URL') || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
@@ -201,10 +201,10 @@ Deno.serve(async (req) => {
     const embed = localEmbedder();
 
     // ---------- Indexation des contenus en attente ----------
-    // Lit les leçons et PDF avec la clé service, n'en renvoie que des compteurs.
+    // Une petite étape par appel (limite de calcul de Supabase) ; ne renvoie que des compteurs.
     if (mode === 'index') {
       if (!embed) throw new Fail('no_embeddings', 500);
-      return reply(await indexPending(admin, embed));
+      return reply(await indexStep(admin, embed));
     }
 
     // ---------- Pré-correction Stylo Rouge ----------

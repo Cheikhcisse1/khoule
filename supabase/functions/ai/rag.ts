@@ -1,7 +1,7 @@
 // Assistant avec sources (RAG) : découpage, extraction PDF, embeddings et recherche.
 // Les embeddings (gte-small, 384 dimensions) sont calculés DANS l'Edge Function Supabase :
 // gratuit, sans service externe, aucun contenu ne sort de Supabase pour la recherche.
-import { extractText, getDocumentProxy } from 'npm:unpdf@3.1.0';
+import { getDocumentProxy } from 'npm:unpdf@3.1.0';
 
 export type Embed = (text: string) => Promise<number[]>;
 export interface Piece { content: string; page: number | null }
@@ -13,15 +13,20 @@ const OVERLAP = 150;      // recouvrement pour ne pas couper une idée en deux
 const MAX_PDF = 15_000_000;
 const MAX_PAGES = 80;
 const MAX_CHUNKS = 400;   // par document
+const STEP_MS = 600;      // calcul par étape (Supabase coupe vers 2 s, démarrage compris)
+const LEASE_MS = 90_000;  // au-delà, une réservation est considérée comme abandonnée
+const MAX_ATTEMPTS = 3;   // coupures de suite avant de déclarer un document illisible
 export const MIN_SIMILARITY = 0.78; // en dessous, le morceau est jugé hors sujet (gte-small normalisé)
+
+// deno-lint-ignore no-explicit-any
+let session: any = null;   // chargé au premier usage, puis gardé en mémoire
 
 /** Embedding local (runtime Supabase). Renvoie null hors Supabase (tests). */
 export function localEmbedder(): Embed | null {
   // deno-lint-ignore no-explicit-any
   const ai = (globalThis as any).Supabase?.ai;
   if (!ai) return null;
-  const session = new ai.Session('gte-small');
-  return async (text: string) => Array.from(await session.run(text, { mean_pool: true, normalize: true }) as number[]);
+  return async (text: string) => Array.from(await (session ??= new ai.Session('gte-small')).run(text, { mean_pool: true, normalize: true }) as number[]);
 }
 
 /** Découpe un texte en morceaux d'environ CHUNK caractères, sur les fins de paragraphe ou de phrase. */
@@ -45,82 +50,120 @@ export function chunkText(text: string, page: number | null = null): Piece[] {
   return out;
 }
 
-/** Texte de chaque page d'un PDF (les PDF scannés sans texte renvoient des pages vides). */
-export async function pdfPages(bytes: Uint8Array): Promise<string[]> {
+/** Texte des pages d'un PDF à partir de `from`, jusqu'à épuisement du temps de calcul (au moins une page).
+ *  next = prochaine page à lire, null si le document est terminé. Une page scannée donne un texte vide. */
+export async function pdfPages(bytes: Uint8Array, from = 1, budgetMs = STEP_MS): Promise<{ pages: { page: number; text: string }[]; next: number | null }> {
+  const started = performance.now();
   const pdf = await getDocumentProxy(bytes);
-  const { text } = await extractText(pdf, { mergePages: false });
-  return (text as string[]).slice(0, MAX_PAGES);
+  const last = Math.min(pdf.numPages, MAX_PAGES);
+  const pages: { page: number; text: string }[] = [];
+  let n = from;
+  for (; n <= last; n++) {
+    if (pages.length && performance.now() - started > budgetMs) break;
+    const { items } = await (await pdf.getPage(n)).getTextContent();
+    pages.push({ page: n, text: (items as { str?: string; hasEOL?: boolean }[]).map((i) => (i.str ?? '') + (i.hasEOL ? '\n' : '')).join('') });
+  }
+  return { pages, next: n <= last ? n : null };
 }
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
 
-/** Lit le contenu d'une source avec la clé service et le découpe. null = rien à indexer (lien, vidéo…). */
-async function readSource(admin: Db, kind: string, refId: string): Promise<{ title: string; pieces: Piece[] } | null> {
+interface Row { position: number; page: number | null; content: string }
+/** Position d'un passage : ordonnée par page, et identique si la page est relue après une coupure. */
+const at = (page: number, i: number) => (page - 1) * 1000 + i;
+
+/** Lit la suite d'une source avec la clé service et la découpe. Rien à lire (lien, vidéo…) : aucun passage. */
+async function readSource(admin: Db, kind: string, refId: string, from: number): Promise<{ title: string; rows: Row[]; next: number | null } | null> {
   if (kind === 'lesson') {
     const { data } = await admin.from('lessons').select('title, content').eq('id', refId).maybeSingle();
     if (!data) return null;
-    return { title: data.title, pieces: chunkText(`${data.title}\n\n${data.content ?? ''}`) };
+    return { title: data.title, rows: chunkText(`${data.title}\n\n${data.content ?? ''}`).map((p, i) => ({ ...p, position: i })), next: null };
   }
   const table = kind === 'material' ? 'course_materials' : 'library_documents';
   const bucket = kind === 'material' ? 'course-materials' : 'library';
   const { data } = await admin.from(table).select('title, file_path').eq('id', refId).maybeSingle();
   if (!data) return null;
-  if (!data.file_path || !/\.pdf$/i.test(data.file_path)) return { title: data.title, pieces: [] };
+  if (!data.file_path || !/\.pdf$/i.test(data.file_path)) return { title: data.title, rows: [], next: null };
   const { data: blob, error } = await admin.storage.from(bucket).download(data.file_path);
   if (error || !blob) throw new Error('fichier introuvable');
   if (blob.size > MAX_PDF) throw new Error('PDF trop volumineux (15 Mo maximum)');
-  const pages = await pdfPages(new Uint8Array(await blob.arrayBuffer()));
-  return { title: data.title, pieces: pages.flatMap((t, i) => chunkText(t, i + 1)) };
+  const { pages, next } = await pdfPages(new Uint8Array(await blob.arrayBuffer()), from);
+  return { title: data.title, rows: pages.flatMap((p) => chunkText(p.text, p.page).map((c, i) => ({ ...c, position: at(p.page, i) }))), next };
 }
 
-/** Indexe les sources en attente jusqu'à épuisement du temps imparti. */
-export async function indexPending(admin: Db, embed: Embed, budgetMs = 40_000): Promise<{ indexed: number; skipped: number; errors: number; left: number }> {
-  const started = Date.now();
-  const res = { indexed: 0, skipped: 0, errors: 0, left: 0 };
-  while (Date.now() - started < budgetMs) {
-    // En attente, ou pris en charge par une exécution interrompue il y a plus de 10 minutes
-    const stale = new Date(Date.now() - 10 * 60_000).toISOString();
-    const { data: batch } = await admin.from('doc_sources').select('id, kind, ref_id, updated_at, status')
-      .or(`status.eq.pending,and(status.eq.indexing,claimed_at.lt.${stale})`).order('updated_at').limit(5);
-    if (!batch?.length) break;
-    for (const s of batch) {
-      if (Date.now() - started > budgetMs) break;
-      // Réservation : deux exécutions simultanées ne traitent jamais la même source
-      const { data: claimed } = await admin.from('doc_sources').update({ status: 'indexing', claimed_at: new Date().toISOString() })
-        .eq('id', s.id).eq('status', s.status).eq('updated_at', s.updated_at).select('id');
-      if (!claimed?.length) continue;
-      try {
-        const src = await readSource(admin, s.kind, s.ref_id);
-        const pieces = (src?.pieces ?? []).slice(0, MAX_CHUNKS);
-        const rows = [];
-        for (const [i, p] of pieces.entries()) {
-          // Le titre aide la recherche par le sens ; seul le passage est stocké et cité.
-          rows.push({ source_id: s.id, position: i, page: p.page, content: p.content.slice(0, 4000),
-            embedding: JSON.stringify(await embed(`${src!.title}\n${p.content}`)) });
-        }
-        await admin.from('doc_chunks').delete().eq('source_id', s.id);
-        for (let i = 0; i < rows.length; i += 50) {
-          const { error } = await admin.from('doc_chunks').insert(rows.slice(i, i + 50));
-          if (error) throw new Error(error.message);
-        }
-        // Ne marque « fait » que si le contenu n'a pas été modifié pendant l'indexation
-        await admin.from('doc_sources').update({
-          status: rows.length ? 'indexed' : 'skipped', chunk_count: rows.length, error: null,
-          indexed_at: new Date().toISOString(), ...(src ? { title: src.title } : {}),
-        }).eq('id', s.id).eq('updated_at', s.updated_at);
-        rows.length ? res.indexed++ : res.skipped++;
-      } catch (e) {
-        console.error('index', s.kind, s.ref_id, e);
-        res.errors++;
-        await admin.from('doc_sources').update({ status: 'error', error: String((e as Error).message ?? e).slice(0, 300) })
-          .eq('id', s.id).eq('updated_at', s.updated_at);
-      }
+export interface StepResult { worked: boolean; indexed: number; skipped: number; errors: number; left: number }
+
+/** Fait UNE petite étape d'indexation : lire quelques pages, ou calculer quelques embeddings.
+ *  Supabase coupe une requête après environ 2 s de calcul : l'avancement est enregistré à chaque étape
+ *  et le client rappelle tant qu'il reste du travail (`left`). */
+export async function indexStep(admin: Db, embed: Embed, budgetMs = STEP_MS): Promise<StepResult> {
+  const res: StepResult = { worked: false, indexed: 0, skipped: 0, errors: 0, left: 0 };
+  // Libre, ou réservée par une exécution coupée en route. 'indexing' avant 'pending' : on termine d'abord l'entamé.
+  const free = `claimed_at.is.null,claimed_at.lt.${new Date(Date.now() - LEASE_MS).toISOString()}`;
+  const { data: batch } = await admin.from('doc_sources').select('id, attempts')
+    .in('status', ['pending', 'indexing']).or(free).order('status').order('updated_at').limit(5);
+  for (const c of batch ?? []) {
+    // Réservation : deux exécutions simultanées ne traitent jamais la même source
+    const mine = new Date().toISOString();
+    const { data: got } = await admin.from('doc_sources').update({ status: 'indexing', claimed_at: mine, attempts: c.attempts + 1 })
+      .eq('id', c.id).in('status', ['pending', 'indexing']).or(free).select('id, kind, ref_id, title, updated_at, next_page, attempts');
+    const s = got?.[0];
+    if (!s) continue;
+    res.worked = true;
+    // N'enregistre l'avancement que si le contenu n'a pas été modifié entre-temps ; libère toujours la réservation
+    const done = async (patch: Record<string, unknown>) => {
+      await admin.from('doc_sources').update({ attempts: 0, ...patch }).eq('id', s.id).eq('updated_at', s.updated_at);
+      await admin.from('doc_sources').update({ claimed_at: null }).eq('id', s.id).eq('claimed_at', mine);
+    };
+    try {
+      if (s.attempts > MAX_ATTEMPTS) throw new Error('document trop lourd à lire pour le serveur');
+      if (s.next_page) await readStep(admin, s, done, res);
+      else await embedStep(admin, s, embed, budgetMs, done, res);
+    } catch (e) {
+      console.error('index', s.kind, s.ref_id, e);
+      res.errors++;
+      await done({ status: 'error', error: String((e as Error).message ?? e).slice(0, 300) });
     }
+    break;
   }
-  const { count } = await admin.from('doc_sources').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+  const { count } = await admin.from('doc_sources').select('id', { count: 'exact', head: true }).in('status', ['pending', 'indexing']);
   res.left = count ?? 0;
   return res;
+}
+
+type Done = (patch: Record<string, unknown>) => Promise<void>;
+const check = ({ error }: { error: { message: string } | null }) => { if (error) throw new Error(error.message); };
+
+async function readStep(admin: Db, s: Db, done: Done, res: StepResult) {
+  const src = await readSource(admin, s.kind, s.ref_id, s.next_page);
+  // Efface l'ancienne version (page 1) ou les restes d'une étape coupée
+  check(await admin.from('doc_chunks').delete().eq('source_id', s.id).gte('position', at(s.next_page, 0)));
+  const rows = (src?.rows ?? []).map((r) => ({ source_id: s.id, position: r.position, page: r.page, content: r.content.slice(0, 4000) }));
+  if (rows.length) check(await admin.from('doc_chunks').insert(rows));
+  const { count } = await admin.from('doc_chunks').select('id', { count: 'exact', head: true }).eq('source_id', s.id);
+  const total = count ?? 0;
+  const next = total >= MAX_CHUNKS ? null : src?.next ?? null;
+  const base = { next_page: next, chunk_count: total, error: null, ...(src ? { title: src.title } : {}) };
+  if (next || total) return await done(base);
+  res.skipped++;
+  await done({ ...base, status: 'skipped', indexed_at: new Date().toISOString() });
+}
+
+async function embedStep(admin: Db, s: Db, embed: Embed, budgetMs: number, done: Done, res: StepResult) {
+  const todo = () => admin.from('doc_chunks').select('id, content', { count: 'exact' }).eq('source_id', s.id).is('embedding', null).order('position').limit(20);
+  const { data: chunks, count } = await todo();
+  const started = performance.now();
+  let n = 0;
+  for (const c of (chunks ?? []) as { id: number; content: string }[]) {
+    if (n && performance.now() - started > budgetMs) break;
+    // Le titre aide la recherche par le sens ; seul le passage est stocké et cité.
+    check(await admin.from('doc_chunks').update({ embedding: JSON.stringify(await embed(`${s.title}\n${c.content}`)) }).eq('id', c.id));
+    n++;
+  }
+  if ((count ?? 0) > n) return await done({});
+  res.indexed++;
+  await done({ status: 'indexed', indexed_at: new Date().toISOString() });
 }
 
 /** Recherche hybride sous la RLS de l'appelant : il ne retrouve que ce qu'il a le droit de lire. */
