@@ -10,7 +10,7 @@
 // (Ollama sur une machine de l'association, LM Studio, vLLM…) : AI_BASE_URL (ex. https://ia.mondomaine.sn/v1),
 // AI_MODEL, et AI_API_KEY si le serveur en demande une.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { citedNumbers, indexStep, localEmbedder, retrieve, retryFailed, sourcesBlock, withNotice, type Cited, type Hit } from './rag.ts';
+import { citedNumbers, cleanCitations, indexStep, localEmbedder, retrieve, retryFailed, sourcesBlock, withNotice, type Cited, type Hit } from './rag.ts';
 
 const ALLOWED = ['https://khoule-education.vercel.app', 'http://localhost:5173', 'http://127.0.0.1:5173'];
 const BASE_URL = (Deno.env.get('AI_BASE_URL') || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
@@ -82,9 +82,11 @@ Si une information sur le programme officiel est incertaine, dis-le.`;
 }
 
 /** Consignes de citation ajoutées au prompt des discussions. */
-function citeRules(n: number, docTitle: string | null): string {
+function citeRules(n: number, docTitle: string | null, strict: boolean): string {
   if (!n) return `\nAucun extrait de cours de la plateforme ne correspond à cette question. L'application signale elle-même que ta réponse est générale : ne l'écris pas. Reste prudent ; n'invente jamais de référence, de page ou de titre de document.`;
-  return `\nAppuie-toi en priorité sur les sources ci-dessus${docTitle ? ` (document « ${docTitle} »)` : ''}. Quand une phrase vient d'une source, ajoute son numéro entre crochets, par exemple [1] ou [2]. N'utilise que les numéros fournis et n'invente aucune page ni aucun titre. Si les sources ne répondent pas à la question, dis-le clairement avant de répondre avec tes connaissances générales.`;
+  const cite = `Écris le numéro de la source entre crochets juste après chaque phrase qui en vient, un numéro par crochet : [1] ou [1][2]. N'utilise que les numéros fournis, ne cite jamais une source qui ne dit pas ce que tu écris, n'invente aucune page ni aucun titre.`;
+  if (strict) return `\nRéponds UNIQUEMENT avec ce que disent les sources ci-dessus, sans aucune connaissance extérieure. ${cite} Si elles ne permettent pas de répondre, écris seulement : AUCUNE SOURCE.`;
+  return `\nPars de ce que disent les sources ci-dessus${docTitle ? ` (document « ${docTitle} »)` : ''} quand elles traitent la question : leurs définitions, leurs méthodes, leurs exemples. ${cite} Si elles ne répondent pas à la question, dis-le clairement avant de répondre avec tes connaissances générales.`;
 }
 
 function correctPrompt(p: { level: string; subject: string; title: string; instructions: string; max: number; content: string; hasImages: boolean }): string {
@@ -311,11 +313,12 @@ Deno.serve(async (req) => {
       { user_id: me.user.id, mode: chatMode, thread, role: 'assistant', content: answer.slice(0, 20000), sources },
     ]);
     // « Uniquement d'après les cours » : sans passage trouvé, refus explicite, sans appeler l'IA ni compter de question
-    if (body.strict && !hits.length) {
-      const answer = 'Je n’ai trouvé aucun passage des cours et documents de la plateforme qui réponde à cette question. ' +
-        'Reformule avec les mots du cours, désactive « Uniquement d’après les cours », ou pose la question à ton intervenant.';
-      await save(answer, null);
-      return reply({ answer, thread, sources: [], grounded: false, remaining: null });
+    const strict = body.strict === true && !doc;
+    const refusal = 'Je n’ai trouvé aucun passage des cours et documents de la plateforme qui réponde à cette question. ' +
+      'Reformule avec les mots du cours, désactive « Uniquement d’après les cours », ou pose la question à ton intervenant.';
+    if (strict && !hits.length) {
+      await save(refusal, null);
+      return reply({ answer: refusal, thread, sources: [], grounded: false, remaining: null });
     }
 
     const left = await consume(admin, me.user.id, prof.role === 'student' ? LIMIT_STUDENT : LIMIT_STAFF);
@@ -323,16 +326,22 @@ Deno.serve(async (req) => {
     const { data: hist } = await admin.from('ai_messages').select('role,content')
       .eq('user_id', me.user.id).eq('mode', chatMode).eq('thread', thread)
       .order('id', { ascending: false }).limit(12);
-    const system = (chatMode === 'tutor' ? tutorPrompt(ctx) : instructorPrompt(ctx)) + sourcesBlock(hits, quoteSafe) + citeRules(hits.length, doc?.title ?? null);
+    const system = (chatMode === 'tutor' ? tutorPrompt(ctx) : instructorPrompt(ctx)) + sourcesBlock(hits, quoteSafe) + citeRules(hits.length, doc?.title ?? null, strict);
     const messages: Msg[] = [
       { role: 'system', content: system },
       ...((hist ?? []).reverse() as Msg[]),
-      { role: 'user', content: message },
+      // Rappel placé après la question : dans un long prompt, la consigne de citation est souvent oubliée
+      { role: 'user', content: hits.length ? `${message}\n\n(Rappel de l'application : cite les sources utilisées avec leur numéro entre crochets, par exemple [1].)` : message },
     ];
-    const written = await complete(messages, [], false, chatMode === 'tutor');
+    const written = cleanCitations(await complete(messages, [], false, chatMode === 'tutor'));
     refund = null;
     // Seules les sources réellement citées sont renvoyées, avec un lien calculé sous la RLS
     const nums = citedNumbers(written, hits.length);
+    // « Uniquement d'après les cours » : une réponse qui ne cite rien n'est pas montrée, quoi qu'en dise l'IA
+    if (strict && !nums.length) {
+      await save(refusal, null);
+      return reply({ answer: refusal, thread, sources: [], grounded: false, remaining: left });
+    }
     const answer = withNotice(written, hits.length, nums.length);
     let sources: Cited[] = [];
     if (nums.length) {
