@@ -94,7 +94,7 @@ export function VideoPage() {
             {own && <Link className="btn btn-ghost" to={`/videos/${video.id}/modifier`}><Icon name="edit" /> Modifier</Link>}
             <ReportButton kind="video" id={video.id} authorId={video.author_id} />
           </div>
-          <VideoStatusPanel video={video} onChange={reload} />
+          <VideoStatusPanel video={video} courses={linked.length} onChange={reload} />
           {(video.description || video.notions.length > 0) && (
             <Card title="À propos de cette vidéo">
               <RichText text={video.description} />
