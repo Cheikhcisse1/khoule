@@ -195,10 +195,15 @@ export function sourcesBlock(hits: Hit[], quoteSafe: (s: string) => string): str
     hits.map((h, i) => `[${i + 1}] ${h.title} (${label[h.kind] ?? h.kind}${h.page ? `, page ${h.page}` : ''}) :\n"""${quoteSafe(h.content)}"""`).join('\n');
 }
 
-/** Numéros [n] réellement cités dans la réponse, dans la limite des sources fournies. */
+/** Ramène les autres écritures d'une citation (【1】, 【1†source】, [source 1]) à [1]. */
+export const cleanCitations = (answer: string) =>
+  answer.replace(/【\s*(\d{1,2})[^】]*】/g, '[$1]').replace(/\[\s*sources?\s*(\d{1,2})\s*\]/gi, '[$1]');
+
+/** Numéros [n] réellement cités dans la réponse, dans la limite des sources fournies.
+ *  [1 ; 5] est un intervalle de maths, pas une citation. */
 export function citedNumbers(answer: string, max: number): number[] {
   const nums = new Set<number>();
-  for (const m of answer.matchAll(/\[(\d{1,2})(?:\s*[,;]\s*(\d{1,2}))*\]/g)) {
+  for (const m of answer.matchAll(/\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/g)) {
     for (const x of m[0].match(/\d{1,2}/g) ?? []) { const n = Number(x); if (n >= 1 && n <= max) nums.add(n); }
   }
   return [...nums].sort((a, b) => a - b);
