@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { must, supabase } from './supabase';
 import type { SchoolClass, Subject } from './types';
 
@@ -28,6 +28,23 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   }, deps);
 
   return { data, error, loading, reload, setData };
+}
+
+/**
+ * Fil de messages : quand des messages plus anciens s'ajoutent en haut, garde sous les yeux ceux que l'on lisait.
+ * À poser sur l'élément qui défile ; `thread` change quand on ouvre une autre conversation.
+ */
+export function useKeepPlace(firstId: string | undefined, thread: string | null) {
+  const box = useRef<HTMLDivElement>(null);
+  const prev = useRef<{ firstId?: string; thread: string | null; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const p = prev.current;
+    if (p?.firstId && firstId && p.firstId !== firstId && p.thread === thread) el.scrollTop += el.scrollHeight - p.height;
+    prev.current = { firstId, thread, height: el.scrollHeight };
+  });
+  return box;
 }
 
 // Référentiels (classes, matières, programme) : chargés une fois puis mis en cache

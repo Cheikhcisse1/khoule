@@ -23,6 +23,21 @@ export function must<T>(res: { data: T | null; error: { message: string } | null
   return res.data as T;
 }
 
+const PAGE = 1000;
+/**
+ * Lit toutes les lignes d'une requête : Supabase n'en renvoie que 1 000 à la fois, sans prévenir.
+ * La requête doit être triée jusqu'à une colonne unique, sinon une ligne peut être sautée ou répétée d'une page à l'autre.
+ */
+export async function fetchAll<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const part = must(await page(rows.length, rows.length + PAGE - 1)) as T[];
+    rows.push(...part);
+    if (part.length < PAGE) return rows;
+  }
+}
+
 export function translateError(message: string): string {
   const m = message.toLowerCase();
   if (m.includes('invalid login credentials')) return 'E-mail ou mot de passe incorrect.';

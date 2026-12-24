@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { must, supabase } from '../../lib/supabase';
+import { fetchAll, must, supabase } from '../../lib/supabase';
 import { useLoad, useRefData } from '../../lib/hooks';
 import { INSTRUCTOR_TYPES, ROLE_LABEL, formatDate, fullName } from '../../lib/format';
 import type { Instructor, Profile, ProfileStatus, Role, Student } from '../../lib/types';
@@ -19,34 +19,37 @@ interface UserRow extends Profile {
 type Tab = 'eleves' | 'etudiants' | 'inst_scolaire' | 'inst_superieur' | 'staff' | 'admins';
 interface StaffRow { user_id: string; title: string; school: { name: string } | null }
 
+const SHOWN = 100;   // lignes affichées d'un coup ; la recherche et les filtres portent sur tous les comptes
+
 export function AdminUsers() {
   const { profile: me } = useAuth();
   const { data: ref } = useRefData();
   const [tab, setTab] = useState<Tab>('eleves');
   const [q, setQ] = useState('');
   const [classFilter, setClassFilter] = useState('');
+  const [shown, setShown] = useState(SHOWN);
   const [rejecting, setRejecting] = useState<UserRow | null>(null);
   const [detail, setDetail] = useState<UserRow | null>(null);
   const { run } = useAction();
 
   const { data, error, loading, reload } = useLoad(async () => {
     const [users, subj, cls, contacts, availabilities, assigned, staff] = await Promise.all([
-      supabase.from('profiles').select('*, student:students(*), instructor:instructors!instructors_profile_id_fkey(*)')
-        .order('created_at', { ascending: false }).then(must),
-      supabase.from('instructor_subjects').select('instructor_id, subject_id').then(must),
-      supabase.from('instructor_classes').select('instructor_id, class_id').then(must),
-      supabase.from('instructor_contacts').select('profile_id, phone').then(must),
+      fetchAll<UserRow>((from, to) => supabase.from('profiles').select('*, student:students(*), instructor:instructors!instructors_profile_id_fkey(*)')
+        .order('created_at', { ascending: false }).order('id').range(from, to)),
+      fetchAll<{ instructor_id: string; subject_id: number }>((from, to) => supabase.from('instructor_subjects')
+        .select('instructor_id, subject_id').order('instructor_id').order('subject_id').range(from, to)),
+      fetchAll<{ instructor_id: string; class_id: number }>((from, to) => supabase.from('instructor_classes')
+        .select('instructor_id, class_id').order('instructor_id').order('class_id').range(from, to)),
+      fetchAll<{ profile_id: string; phone: string | null }>((from, to) => supabase.from('instructor_contacts')
+        .select('profile_id, phone').order('profile_id').range(from, to)),
       fetchAvailabilities(),
-      supabase.from('teaching_assignments').select('instructor_id, class_id').then(must),
-      supabase.from('school_staff').select('user_id, title, school:schools(name)').then(must),
+      fetchAll<{ instructor_id: string; class_id: number }>((from, to) => supabase.from('teaching_assignments')
+        .select('instructor_id, class_id').order('id').range(from, to)),
+      fetchAll<StaffRow>((from, to) => supabase.from('school_staff')
+        .select('user_id, title, school:schools(name)').order('school_id').order('user_id').range(from, to)),
     ]);
     return {
-      users: users as unknown as UserRow[],
-      wishSubjects: subj as { instructor_id: string; subject_id: number }[],
-      wishClasses: cls as { instructor_id: string; class_id: number }[],
-      assigned: assigned as { instructor_id: string; class_id: number }[],
-      staff: staff as unknown as StaffRow[],
-      phones: contacts as { profile_id: string; phone: string | null }[],
+      users, wishSubjects: subj, wishClasses: cls, assigned, staff, phones: contacts,
       availabilities,
     };
   }, []);
@@ -110,7 +113,7 @@ export function AdminUsers() {
   return (
     <>
       <PageHeader title="Utilisateurs" subtitle="Validez les intervenants, gérez les comptes et protégez les données des élèves." />
-      <Tabs value={tab} onChange={(t) => { setTab(t); setClassFilter(''); }} tabs={[
+      <Tabs value={tab} onChange={(t) => { setTab(t); setClassFilter(''); setShown(SHOWN); }} tabs={[
         { id: 'eleves', label: tabLabel('eleves', 'Élèves'), count: lists.eleves.length },
         { id: 'etudiants', label: tabLabel('etudiants', 'Étudiants'), count: lists.etudiants.length },
         { id: 'inst_scolaire', label: tabLabel('inst_scolaire', 'Intervenants du scolaire'), count: lists.inst_scolaire.length },
@@ -167,7 +170,7 @@ export function AdminUsers() {
           <table className="table">
             <thead><tr><th>Nom</th><th>{studentTab ? (tab === 'etudiants' ? 'Niveau' : 'Classe') : tab === 'staff' ? 'Fonction' : 'Profil'}</th><th>Statut</th><th>Inscrit le</th><th /></tr></thead>
             <tbody>
-              {list.map((u) => (
+              {list.slice(0, shown).map((u) => (
                 <tr key={u.id}>
                   <td><button className="link" onClick={() => setDetail(u)}><strong>{fullName(u)}</strong></button>
                     {u.id === me?.id && <> <Badge tone="info">Vous</Badge></>}</td>
@@ -197,6 +200,12 @@ export function AdminUsers() {
               ))}
             </tbody>
           </table>
+          {list.length > shown && (
+            <div className="row" style={{ justifyContent: 'center', padding: '1rem' }}>
+              <span className="small muted">{shown} affichés sur {list.length}</span>
+              <Button variant="secondary" onClick={() => setShown((n) => n + SHOWN)}>Afficher plus</Button>
+            </div>
+          )}
         </div>
       )}
 

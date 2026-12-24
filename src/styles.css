@@ -407,7 +407,7 @@ span.chip { cursor: default; }
 /* --- discussions --- */
 .chat { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); min-height: 420px; height: 62vh; overflow: hidden; }
 .chat-head { display: flex; gap: .6rem; align-items: center; padding: .7rem 1rem; border-bottom: 1px solid var(--line); }
-.chat-scroll { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: .6rem; background: var(--bg); }
+.chat-scroll { flex: 1; overflow-y: auto; overflow-anchor: none; padding: 1rem; display: flex; flex-direction: column; gap: .6rem; background: var(--bg); }
 .chat-input { display: flex; gap: .5rem; padding: .7rem; border-top: 1px solid var(--line); }
 .bubble-row { display: flex; gap: .5rem; align-items: flex-end; max-width: 80%; }
 .bubble-row.mine { margin-left: auto; flex-direction: row-reverse; }

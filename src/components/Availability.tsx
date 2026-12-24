@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { must, supabase } from '../lib/supabase';
+import { fetchAll, must, supabase } from '../lib/supabase';
 import { useLoad } from '../lib/hooks';
 import { DAYS } from '../lib/format';
 import { Icon } from './Icon';
@@ -25,9 +25,10 @@ export const MODE_LABEL: Record<Availability['mode'], string> = {
 const hhmm = (t: string) => t.slice(0, 5);
 
 export async function fetchAvailabilities(instructorId?: string): Promise<Availability[]> {
-  let q = supabase.from('instructor_availabilities').select('*').order('day_of_week').order('start_time');
-  if (instructorId) q = q.eq('instructor_id', instructorId);
-  return must(await q) as Availability[];
+  return fetchAll<Availability>((from, to) => {
+    const q = supabase.from('instructor_availabilities').select('*');
+    return (instructorId ? q.eq('instructor_id', instructorId) : q).order('day_of_week').order('start_time').order('id').range(from, to);
+  });
 }
 
 /** Le créneau [start, end] du jour `day` tient-il dans une disponibilité déclarée ? */
