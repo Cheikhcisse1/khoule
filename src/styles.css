@@ -770,3 +770,13 @@ button.tt-slot { border-top: 0; border-right: 0; border-bottom: 0; font: inherit
   .video-row .video-thumb, .video-side .video-row .video-thumb { width: 108px; }
   .yt-results li { flex-wrap: wrap; }
 }
+/* CRM : listes, fiche, journal */
+.crm-more { justify-content: center; padding: 1rem; }
+.crm-loading { opacity: .55; transition: opacity .15s; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.toolbar > label.row { max-width: none; flex-wrap: nowrap; }
+.toolbar > label.row input { width: auto; }
+@media (max-width: 700px) {
+  .table td.row { flex-wrap: nowrap; }
+  .toolbar > input, .toolbar > select { max-width: none; flex: 1 1 140px; min-width: 0; }
+}

@@ -5,7 +5,7 @@ import { homeFor, useAuth } from './auth/AuthProvider';
 import { Layout } from './components/Layout';
 import { FullPageSpinner } from './components/ui';
 import { Landing } from './pages/Landing';
-import { MfaChallenge } from './components/Mfa';
+import { MfaChallenge, MfaSetup } from './components/Mfa';
 import { isConfigured, mayHaveSession } from './lib/supabase';
 import { SetupNotice } from './pages/SetupNotice';
 
@@ -26,7 +26,9 @@ const InstructorDashboard = lazy(() => import('./pages/instructor/InstructorDash
 const InstructorCourses = lazy(() => import('./pages/instructor/InstructorCourses').then((m) => ({ default: m.InstructorCourses })));
 const Corrections = lazy(() => import('./pages/instructor/Corrections').then((m) => ({ default: m.Corrections })));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
-const AdminUsers = lazy(() => import('./pages/admin/AdminUsers').then((m) => ({ default: m.AdminUsers })));
+const People = lazy(() => import('./pages/admin/People').then((m) => ({ default: m.People })));
+const PersonPage = lazy(() => import('./pages/admin/PersonPage').then((m) => ({ default: m.PersonPage })));
+const AuditLog = lazy(() => import('./pages/admin/AuditLog').then((m) => ({ default: m.AuditLog })));
 const AdminReferential = lazy(() => import('./pages/admin/AdminReferential').then((m) => ({ default: m.AdminReferential })));
 const AdminAssignments = lazy(() => import('./pages/admin/AdminAssignments').then((m) => ({ default: m.AdminAssignments })));
 const AdminCourses = lazy(() => import('./pages/admin/AdminCourses').then((m) => ({ default: m.AdminCourses })));
@@ -72,11 +74,13 @@ function useCanonical() {
 }
 
 export default function App() {
-  const { session, mfaRequired } = useAuth();
+  const { session, mfaRequired, mfaMissing } = useAuth();
   useCanonical();
   if (!isConfigured) return <SetupNotice />;
   // Vérification en deux étapes activée : le code est demandé avant tout accès
   if (session && mfaRequired) return <MfaChallenge />;
+  // Administrateur sans vérification en deux étapes : il l'active avant d'entrer
+  if (session && mfaMissing) return <MfaSetup />;
 
   return (
     <Suspense fallback={<FullPageSpinner />}>
@@ -111,7 +115,11 @@ export default function App() {
 
         {/* Administration */}
         <Route path="/admin" element={<RequireRole roles={['admin']}><AdminDashboard /></RequireRole>} />
-        <Route path="/admin/utilisateurs" element={<RequireRole roles={['admin']}><AdminUsers /></RequireRole>} />
+        <Route path="/admin/personnes" element={<RequireRole roles={['admin']}><People /></RequireRole>} />
+        <Route path="/admin/personnes/:id" element={<RequireRole roles={['admin']}><PersonPage /></RequireRole>} />
+        <Route path="/admin/journal" element={<RequireRole roles={['admin']}><AuditLog /></RequireRole>} />
+        {/* Ancienne adresse, encore citée par les notifications */}
+        <Route path="/admin/utilisateurs" element={<Navigate to="/admin/personnes" replace />} />
         <Route path="/admin/referentiel" element={<RequireRole roles={['admin']}><AdminReferential /></RequireRole>} />
         <Route path="/admin/affectations" element={<RequireRole roles={['admin']}><AdminAssignments /></RequireRole>} />
         <Route path="/admin/cours" element={<RequireRole roles={['admin']}><AdminCourses /></RequireRole>} />

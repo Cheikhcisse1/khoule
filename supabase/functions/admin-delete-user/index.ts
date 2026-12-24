@@ -30,10 +30,21 @@ Deno.serve(async (req) => {
     const { user_id } = await req.json().catch(() => ({}));
     if (typeof user_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(user_id)) return json({ error: 'user_id manquant' }, 400);
     const { data: me } = await caller.auth.getUser();
-    if (me.user?.id === user_id) return json({ error: 'Impossible de supprimer son propre compte' }, 400);
+    if (!me.user) return json({ error: 'Accès refusé' }, 403);
+    if (me.user.id === user_id) return json({ error: 'Impossible de supprimer son propre compte' }, 400);
 
     // 2. Supprimer avec la clé service (cascade sur profiles → données liées)
     const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    // Compte administrateur : la base refuse sa suppression directe. À vérifier AVANT d'effacer ses fichiers.
+    const { data: block, error: blockError } = await admin.rpc('account_delete_block', { p_user: user_id });
+    if (blockError) throw blockError;
+    if (block) return json({ error: block }, 400);
+    // Au journal d'abord, avec son auteur : pas de suppression sans trace
+    const log = async (action: string) => {
+      const { error } = await admin.rpc('audit_service', { p_actor: me.user!.id, p_action: action, p_person: user_id });
+      if (error) throw error;
+    };
+    await log('account.delete');
     const removeFolder = async (bucket: string, folder: string): Promise<void> => {
       const { data: entries } = await admin.storage.from(bucket).list(folder, { limit: 1000 });
       const files = (entries ?? []).filter((e) => e.id).map((e) => `${folder}/${e.name}`);
@@ -48,7 +59,10 @@ Deno.serve(async (req) => {
     await removeFolder('avatars', user_id);
     // Les supports de cours et les annales déposés restent (ils servent aux élèves) ; leur auteur devient anonyme.
     const { error } = await admin.auth.admin.deleteUser(user_id);
-    if (error) return json({ error: error.message }, 400);
+    if (error) {
+      await log('account.delete_failed');
+      return json({ error: error.message }, 400);
+    }
     return json({ ok: true });
   } catch (e) {
     console.error(e);

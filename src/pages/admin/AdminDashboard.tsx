@@ -23,7 +23,7 @@ const BACKUP_KEYS: Record<string, string> = {
   class_subjects: 'class_id,subject_id', lesson_progress: 'student_id,lesson_id', quiz_answer_keys: 'question_id',
   instructor_subjects: 'instructor_id,subject_id', instructor_classes: 'instructor_id,class_id',
   school_staff: 'school_id,user_id', school_teachers: 'school_id,user_id', attendance_marks: 'sheet_id,student_id',
-  video_courses: 'video_id,course_id', video_path_items: 'path_id,video_id',
+  video_courses: 'video_id,course_id', video_path_items: 'path_id,video_id', platform_staff: 'user_id',
 };
 const BACKUP_TABLES = [
   'profiles', 'students', 'instructors', 'instructor_contacts', 'instructor_availabilities', 'classes', 'subjects',
@@ -33,7 +33,7 @@ const BACKUP_TABLES = [
   'quizzes', 'quiz_questions', 'quiz_answer_keys', 'quiz_attempts', 'content_reports',
   'videos', 'video_categories', 'video_courses', 'video_resources', 'video_paths', 'video_path_items',
   'instructor_subjects', 'instructor_classes', 'schools', 'school_staff', 'school_teachers', 'school_programs',
-  'attendance_sheets', 'attendance_marks', 'student_followups',
+  'attendance_sheets', 'attendance_marks', 'student_followups', 'platform_staff',
 ];
 // Écrit dans le fichier, pour que personne ne le croie complet au moment de restaurer
 const BACKUP_EXCLUDED = {
@@ -41,11 +41,14 @@ const BACKUP_EXCLUDED = {
   'fichiers déposés (copies, supports, vidéos)': 'à télécharger depuis le stockage Supabase',
   'favoris, notifications, historique des vidéos': 'privés, visibles de leur seul propriétaire',
   'conversations avec l’assistant': 'effacées après 90 jours : une copie les conserverait plus longtemps',
+  'journal des opérations': 'consultable dans Administration, Journal',
   'liste des rôles, index de l’assistant, cache YouTube, compteurs': 'recréés par la plateforme',
 };
 
 /** Télécharge les données de la plateforme dans un fichier JSON daté (voir BACKUP_EXCLUDED pour le reste). */
 async function downloadBackup() {
+  // Écrit d'abord au journal : pas de copie des données sans trace
+  must(await supabase.rpc('log_backup'));
   const backup: Record<string, unknown[]> = {};
   for (const table of BACKUP_TABLES) {
     const keys = (BACKUP_KEYS[table] ?? 'id').split(',');
@@ -96,13 +99,16 @@ function AssistantIndexCard() {
 
 export function AdminDashboard() {
   const { data, error, loading, reload } = useLoad(async () => {
-    const [stats, pendingStudents, reports, pendingVideos] = await Promise.all([
+    const [stats, pendingStudents, reports, pendingVideos, candidates] = await Promise.all([
       supabase.rpc('admin_stats').then(must),
       supabase.rpc('pending_students_count').then(must),
       supabase.from('content_reports').select('id', { count: 'exact', head: true }).eq('status', 'open').then((r) => { must(r); return r.count ?? 0; }),
       supabase.from('videos').select('id', { count: 'exact', head: true }).eq('status', 'pending').then((r) => r.count ?? 0),
+      // Mêmes personnes que la liste : une candidature restée « en attente » chez quelqu'un devenu administrateur n'est plus à examiner
+      supabase.from('profiles').select('id, instructors!instructors_profile_id_fkey!inner(application_status)', { count: 'exact', head: true })
+        .eq('role', 'instructor').eq('instructors.application_status', 'pending').then((r) => { must(r); return r.count ?? 0; }),
     ]);
-    return { ...(stats as Stats), pending_students: Number(pendingStudents), reports, pendingVideos };
+    return { ...(stats as Stats), pending_instructors: candidates, pending_students: Number(pendingStudents), reports, pendingVideos };
   }, []);
   const { busy, run } = useAction();
   if (loading) return <Spinner />;
@@ -118,7 +124,7 @@ export function AdminDashboard() {
       {data.pending_students > 0 && (
         <div className="alert alert-info">
           <span><Icon name="group" /> <strong>{data.pending_students}</strong> compte(s) élève en attente de validation.</span>
-          <Link to="/admin/utilisateurs" className="btn btn-primary">Valider</Link>
+          <Link to="/admin/personnes?statut=pending" className="btn btn-primary">Valider</Link>
         </div>
       )}
       {data.pendingVideos > 0 && (
@@ -130,7 +136,7 @@ export function AdminDashboard() {
       {data.pending_instructors > 0 && (
         <div className="alert alert-info">
           <span><Icon name="co_present" /> <strong>{data.pending_instructors}</strong> candidature(s) d’intervenant en attente.</span>
-          <Link to="/admin/utilisateurs" className="btn btn-primary">Examiner</Link>
+          <Link to="/admin/personnes?type=inst_scolaire" className="btn btn-primary">Examiner</Link>
         </div>
       )}
       {data.reports > 0 && (
@@ -153,8 +159,8 @@ export function AdminDashboard() {
       <Card title="Accès rapide">
         <div className="quick-grid">
           {([
-            { to: '/admin/utilisateurs', icon: 'co_present', title: 'Valider les candidatures', hint: 'Intervenants en attente', count: data.pending_instructors },
-            { to: '/admin/utilisateurs', icon: 'group', title: 'Gérer les comptes', hint: 'Modifier, suspendre, rôles' },
+            { to: '/admin/personnes?type=inst_scolaire', icon: 'co_present', title: 'Valider les candidatures', hint: 'Intervenants en attente', count: data.pending_instructors },
+            { to: '/admin/personnes', icon: 'group', title: 'Gérer les comptes', hint: 'Fiches, statuts, rôles' },
             { to: '/admin/affectations', icon: 'assignment_ind', title: 'Affecter les intervenants', hint: 'Classes et matières' },
             { to: '/admin/cours', icon: 'menu_book', title: 'Tous les cours', hint: 'Créer, publier, archiver' },
             { to: '/documents', icon: 'upload_file', title: 'Documents & annales', hint: 'Déposer, consulter, supprimer' },
@@ -164,8 +170,9 @@ export function AdminDashboard() {
             { to: '/admin/annonces', icon: 'campaign', title: 'Publier une annonce', hint: 'Tous, élèves, une classe…' },
             { to: '/admin/referentiel', icon: 'apartment', title: 'Classes & matières', hint: 'Programme par niveau' },
             { to: '/admin/moderation', icon: 'shield', title: 'Modération', hint: 'Signalements, questions, discussions', count: data.reports },
+            { to: '/admin/journal', icon: 'fact_check', title: 'Journal', hint: 'Opérations sensibles' },
             { to: '/messages', icon: 'chat', title: 'Messagerie', hint: 'Écrire à un membre' },
-            { to: '/recherche', icon: 'search', title: 'Recherche', hint: 'Cours, matières, intervenants' },
+            { to: '/recherche', icon: 'search', title: 'Recherche', hint: 'Personnes, cours, établissements' },
           ] satisfies { to: string; icon: IconName; title: string; hint: string; count?: number }[]).map((q: { to: string; icon: IconName; title: string; hint: string; count?: number }) => (
             <Link key={q.title} to={q.to} className="quick">
               <span className="quick-icon"><Icon name={q.icon} /></span>

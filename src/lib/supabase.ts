@@ -46,6 +46,7 @@ export function translateError(message: string): string {
   if (m.includes('password should be at least')) return 'Le mot de passe doit contenir au moins 8 caractères.';
   if (m.includes('row-level security') || m.includes('accès refusé') || m.includes('permission denied'))
     return 'Action non autorisée pour votre compte.';
+  if (m.includes('jwt expired')) return 'Votre session a expiré. Reconnectez-vous pour continuer.';
   if (m.includes('duplicate key')) return 'Cet élément existe déjà.';
   if (m.includes('failed to fetch')) return 'Connexion impossible. Vérifiez votre accès Internet.';
   if (m.includes('rate limit')) return 'Trop de tentatives en peu de temps. Patientez quelques minutes puis réessayez.';

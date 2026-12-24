@@ -4,7 +4,7 @@ import { Logo } from '../components/Logo';
 
 // Politique de confidentialité : chaque phrase décrit ce que fait réellement la plateforme
 // (règles d'accès RLS, Edge Functions, durées de conservation). À tenir à jour à chaque évolution.
-const UPDATED = '22 décembre 2026';
+const UPDATED = '24 décembre 2026';
 
 export function PrivacyPage() {
   usePageTitle('Confidentialité et protection des mineurs');
@@ -68,6 +68,10 @@ export function PrivacyPage() {
           <li><strong>L’historique de vos vidéos</strong> (position de lecture, temps regardé) n’est visible que de vous. Les intervenants et
             l’administration ne voient que des totaux par vidéo, sans nom. Vous pouvez l’effacer dans « Cours vidéo », « Mon suivi ».</li>
           <li><strong>Un signalement</strong> n’est lu que par l’administration ; ni l’auteur du contenu ni l’intervenant n’en sont informés.</li>
+          <li><strong>Un journal</strong> enregistre les opérations sensibles : changements de rôle, de statut ou d’équipe, modification des
+            coordonnées du responsable légal, notes modifiées ou supprimées, comptes et cours supprimés, sauvegardes, et ouverture de la fiche d’un élève par
+            l’administration. Il indique qui a agi, quand et sur quel compte, sans recopier la note ni les coordonnées. Il est lu par le super administrateur ;
+            un administrateur n’y voit que ses propres actions, et une direction ce qui concerne son établissement. Personne ne peut le modifier depuis la plateforme.</li>
         </ul>
         <p>Ces règles sont appliquées directement par la base de données (« Row Level Security ») et vérifiées par des tests automatiques.</p>
 
@@ -94,6 +98,7 @@ export function PrivacyPage() {
             efface ses données et ses fichiers personnels.</li>
           <li>Historique de l’assistant IA : 90 jours. Compteurs d’utilisation de l’IA : 30 jours.</li>
           <li>Signalements traités : 12 mois.</li>
+          <li>Journal des opérations sensibles : 24 mois. Après la suppression d’un compte, il n’y reste aucun nom, seulement un identifiant technique.</li>
         </ul>
 
         <h2>7. Autres services utilisés</h2>

@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - name: Vérification des types et build
         run: npm run build
+      - name: Tests de l'interface
+        run: npm test
       - name: Vulnérabilités connues (dépendances de production)
         run: npm audit --omit=dev --audit-level=high
 

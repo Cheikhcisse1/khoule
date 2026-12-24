@@ -9,16 +9,20 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [loading, setLoading] = useState(true);
   const fnRef = useRef(fn);
   fnRef.current = fn;
+  // Deux chargements peuvent se croiser (filtre changé pendant une lecture) : seule la réponse du dernier compte
+  const last = useRef(0);
 
   const reload = useCallback(async () => {
+    const mine = ++last.current;
     setLoading(true);
     setError(null);
     try {
-      setData(await fnRef.current());
+      const result = await fnRef.current();
+      if (mine === last.current) setData(result);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (mine === last.current) setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setLoading(false);
+      if (mine === last.current) setLoading(false);
     }
   }, []);
 

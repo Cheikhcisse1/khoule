@@ -44,7 +44,14 @@ Deno.serve(async (req) => {
     const { data: isAdmin, error: roleError } = await caller.rpc('is_admin');
     if (roleError || !isAdmin) return json({ error: 'Accès refusé' }, 403);
     const { data: me } = await caller.auth.getUser();
+    if (!me.user) return json({ error: 'Accès refusé' }, 403);
     const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    // Avec la clé service, la base ne connaît pas l'auteur : on l'écrit au journal après l'avoir vérifié.
+    // L'opération est déjà faite : un journal indisponible est signalé dans les traces, sans priver l'administrateur du résultat.
+    const log = async (action: string, person: string, school?: string) => {
+      const { error } = await admin.rpc('audit_service', { p_actor: me.user!.id, p_action: action, p_person: person, p_school: school ?? null });
+      if (error) console.error('journal', action, error.message);
+    };
 
     const body = await req.json().catch(() => ({})) as Record<string, string>;
 
@@ -60,6 +67,7 @@ Deno.serve(async (req) => {
         password, user_metadata: { ...u.user.user_metadata, must_change_password: true },
       });
       if (error) return json({ error: error.message }, 400);
+      await log('account.password_reset', body.user_id);
       return json({ email: u.user.email, password });
     }
 
@@ -72,6 +80,7 @@ Deno.serve(async (req) => {
       if (!st?.length) return json({ error: 'Ce compte n’est responsable d’aucun établissement' }, 400);
       const { error } = await admin.auth.admin.updateUserById(body.user_id, { email, email_confirm: true });
       if (error) return json({ error: /already|registered|exists/i.test(error.message) ? 'Cette adresse est déjà utilisée par un autre compte.' : error.message }, 400);
+      await log('account.email_change', body.user_id);
       return json({ email });
     }
 
@@ -96,11 +105,12 @@ Deno.serve(async (req) => {
       return json({ error: /already|registered|exists/i.test(error.message) ? 'Un compte existe déjà avec cette adresse : utilisez « Nommer » avec cet e-mail.' : error.message }, 400);
     }
     const created = data.user;
+    await log('account.create', created.id, school.id);
 
     // 2. Compte actif et validé (pas de candidature à examiner), rattaché à l'école
     await admin.from('profiles').update({ status: 'active' }).eq('id', created.id);
     await admin.from('instructors').update({
-      application_status: 'approved', instructor_type: 'autre', reviewed_by: me.user?.id ?? null, reviewed_at: new Date().toISOString(),
+      application_status: 'approved', instructor_type: 'autre', reviewed_by: me.user.id, reviewed_at: new Date().toISOString(),
       specialty: `Responsable d’établissement — ${school.name}`,
     }).eq('profile_id', created.id);
     const { error: se } = await admin.from('school_staff').insert({ school_id: school.id, user_id: created.id, title, scope: 'school' });
