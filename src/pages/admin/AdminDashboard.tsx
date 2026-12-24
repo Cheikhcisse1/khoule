@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { fetchAll, must, supabase } from '../../lib/supabase';
+import { PRESETS, fetchDashboard, frNumber, percent, readPeriod, type Period } from '../../lib/dashboard';
+import { TimeChart } from '../../components/crm/TimeChart';
+import { formatDate } from '../../lib/format';
 import { useLoad } from '../../lib/hooks';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../lib/icons';
@@ -34,6 +37,7 @@ const BACKUP_TABLES = [
   'videos', 'video_categories', 'video_courses', 'video_resources', 'video_paths', 'video_path_items',
   'instructor_subjects', 'instructor_classes', 'schools', 'school_staff', 'school_teachers', 'school_programs',
   'attendance_sheets', 'attendance_marks', 'student_followups', 'platform_staff',
+  'account_reviews', 'school_years', 'class_groups', 'class_group_members',
 ];
 // Écrit dans le fichier, pour que personne ne le croie complet au moment de restaurer
 const BACKUP_EXCLUDED = {
@@ -97,23 +101,29 @@ function AssistantIndexCard() {
   );
 }
 
+const MONTH = (d: string, long: boolean) => new Date(d).toLocaleDateString('fr-FR', { month: long ? 'long' : 'short', year: long ? 'numeric' : undefined, timeZone: 'UTC' });
+const WEEK = (d: string, long: boolean) => `${long ? 'Semaine du ' : ''}${new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: long ? 'long' : 'short', timeZone: 'UTC' })}`;
+const NONE = <span className="stat-none">Aucune donnée</span>;
+
 export function AdminDashboard() {
+  const [params, setParams] = useSearchParams();
+  const today = new Date().toISOString().slice(0, 10);
+  const period = readPeriod(params, today);
   const { data, error, loading, reload } = useLoad(async () => {
-    const [stats, pendingStudents, reports, pendingVideos, candidates] = await Promise.all([
+    const [stats, reports, pendingVideos] = await Promise.all([
       supabase.rpc('admin_stats').then(must),
-      supabase.rpc('pending_students_count').then(must),
       supabase.from('content_reports').select('id', { count: 'exact', head: true }).eq('status', 'open').then((r) => { must(r); return r.count ?? 0; }),
       supabase.from('videos').select('id', { count: 'exact', head: true }).eq('status', 'pending').then((r) => r.count ?? 0),
-      // Mêmes personnes que la liste : une candidature restée « en attente » chez quelqu'un devenu administrateur n'est plus à examiner
-      supabase.from('profiles').select('id, instructors!instructors_profile_id_fkey!inner(application_status)', { count: 'exact', head: true })
-        .eq('role', 'instructor').eq('instructors.application_status', 'pending').then((r) => { must(r); return r.count ?? 0; }),
     ]);
-    return { ...(stats as Stats), pending_instructors: candidates, pending_students: Number(pendingStudents), reports, pendingVideos };
+    return { ...(stats as Stats), reports, pendingVideos };
   }, []);
+  const { data: d, error: dashError, loading: dashLoading, reload: dashReload } = useLoad(() => fetchDashboard(period), [period.from, period.to]);
   const { busy, run } = useAction();
-  if (loading) return <Spinner />;
-  if (error || !data) return <ErrorBox error={error ?? ''} onRetry={reload} />;
+  if (error || dashError) return <><PageHeader title="Tableau de bord" /><ErrorBox error={error ?? dashError ?? ''} onRetry={() => { void reload(); void dashReload(); }} /></>;
+  if (!data || !d || (loading && !data)) return <Spinner />;
   const maxWeek = Math.max(1, ...data.weekly_activity.map((w) => Math.max(w.submissions, w.enrollments)));
+  const running = period.to === today;
+  const work = d.work.lessons + d.work.submissions + d.work.quizzes;
 
   return (
     <>
@@ -121,10 +131,11 @@ export function AdminDashboard() {
         actions={<Button variant="secondary" loading={busy} onClick={() => void run(downloadBackup,
           'Sauvegarde téléchargée, sans les fichiers déposés ni les mots de passe. Conservez-la en lieu sûr : elle contient des données personnelles.')}>
           <Icon name="download" /> Télécharger une sauvegarde</Button>} />
-      {data.pending_students > 0 && (
+      {d.reviews.pending > 0 && (
         <div className="alert alert-info">
-          <span><Icon name="group" /> <strong>{data.pending_students}</strong> compte(s) élève en attente de validation.</span>
-          <Link to="/admin/personnes?statut=pending" className="btn btn-primary">Valider</Link>
+          <span><Icon name="how_to_reg" /> <strong>{d.reviews.pending}</strong> inscription(s) à traiter, élèves et intervenants.
+            {d.reviews.to_check > 0 && ` ${d.reviews.to_check} autre(s) en attente d’une précision.`}</span>
+          <Link to="/admin/inscriptions" className="btn btn-primary">Traiter</Link>
         </div>
       )}
       {data.pendingVideos > 0 && (
@@ -133,34 +144,57 @@ export function AdminDashboard() {
           <Link to="/videos?espace=validation" className="btn btn-primary">Examiner</Link>
         </div>
       )}
-      {data.pending_instructors > 0 && (
-        <div className="alert alert-info">
-          <span><Icon name="co_present" /> <strong>{data.pending_instructors}</strong> candidature(s) d’intervenant en attente.</span>
-          <Link to="/admin/personnes?type=inst_scolaire" className="btn btn-primary">Examiner</Link>
-        </div>
-      )}
       {data.reports > 0 && (
         <div className="alert alert-error">
           <span><Icon name="flag" /> <strong>{data.reports}</strong> signalement(s) à examiner.</span>
           <Link to="/admin/moderation?onglet=signalements" className="btn btn-primary">Examiner</Link>
         </div>
       )}
+
+      <h2 className="section-title">Aujourd’hui</h2>
       <div className="stats">
-        <StatCard icon="group" label="Élèves actifs" value={data.students} />
-        <StatCard icon="co_present" label="Intervenants" value={data.instructors} tone="blue" hint={`${data.pending_instructors} en attente`} />
-        <StatCard icon="menu_book" label="Cours publiés" value={data.courses_published} tone="gold" hint={`${data.courses_draft} brouillon(s)`} />
-        <StatCard icon="how_to_reg" label="Inscriptions aux cours" value={data.enrollments} tone="clay" />
-        <StatCard icon="calendar_month" label="Séances à venir" value={data.upcoming_sessions} />
-        <StatCard icon="assignment" label="Devoirs rendus (30 j)" value={data.submissions_30d} tone="blue" />
-        <StatCard icon="task_alt" label="Copies à corriger" value={data.pending_corrections} tone="gold" />
-        <StatCard icon="help" label="Questions sans réponse" value={data.questions_open} tone="clay" />
+        <StatCard icon="group" label="Élèves" value={frNumber(d.eleves)} hint="Comptes validés, du CI à la Terminale" />
+        <StatCard icon="school" label="Étudiants" value={frNumber(d.etudiants)} hint="Comptes validés, Licence à Doctorat" />
+        <StatCard icon="co_present" label="Intervenants" value={frNumber(data.instructors)} tone="blue" />
+        <StatCard icon="menu_book" label="Cours publiés" value={frNumber(data.courses_published)} tone="gold" hint={`${data.courses_draft} brouillon(s)`} />
+        <StatCard icon="how_to_reg" label="Inscriptions aux cours" value={frNumber(data.enrollments)} tone="clay" />
+        <StatCard icon="insights" label="Progression moyenne" value={d.progression == null ? NONE : `${String(d.progression).replace('.', ',')} %`} tone="blue"
+          hint={d.progression == null ? 'Aucun cours suivi n’a de leçon' : `Leçons terminées, sur ${frNumber(d.progression_base)} inscription(s) à un cours`} />
+        <StatCard icon="calendar_month" label="Séances à venir" value={frNumber(data.upcoming_sessions)} />
+        <StatCard icon="task_alt" label="Copies à corriger" value={frNumber(data.pending_corrections)} tone="gold" />
+        <StatCard icon="help" label="Questions sans réponse" value={frNumber(data.questions_open)} tone="clay" />
+      </div>
+
+      <h2 className="section-title">Sur une période</h2>
+      <PeriodFilter key={`${period.from}${period.to}`} period={period} today={today} onChange={(next) => setParams(next, { replace: true })} />
+      <div className={dashLoading ? 'crm-loading' : undefined} aria-busy={dashLoading}>
+        <div className="stats">
+          <StatCard icon="person_add" label="Nouveaux comptes" value={frNumber(d.new_accounts.total)}
+            hint={d.new_accounts.total ? `${d.new_accounts.eleves} élève(s), ${d.new_accounts.etudiants} étudiant(s), ${d.new_accounts.intervenants} intervenant(s)` : undefined} />
+          <StatCard icon="bolt" label="Participation" value={percent(d.active, d.enrolled) ?? NONE} tone="blue"
+            hint={d.enrolled ? `${frNumber(d.active)} actifs sur ${frNumber(d.enrolled)} inscrits à un cours, dans les 30 jours avant le ${formatDate(period.to)}` : 'Aucun élève inscrit à un cours'} />
+          <StatCard icon="assignment" label="Travail des élèves" value={frNumber(work)} tone="gold"
+            hint={work ? `${frNumber(d.work.lessons)} leçon(s), ${frNumber(d.work.submissions)} devoir(s), ${frNumber(d.work.quizzes)} quiz` : undefined} />
+          <StatCard icon="history_edu" label="Travail des intervenants" value={frNumber(d.teaching.corrected)} tone="clay"
+            hint={`copie(s) corrigée(s)${d.teaching.correction_days == null ? '' : d.teaching.correction_days < 1 ? ' en moins d’un jour en moyenne' : ` en ${String(d.teaching.correction_days).replace('.', ',')} jour(s) en moyenne`} ; ${d.teaching.courses} cours publié(s), ${d.teaching.sessions} séance(s) faite(s)`} />
+        </div>
+        <div className="grid-dash">
+          <Card title="Nouveaux comptes par mois">
+            <TimeChart kind="columns" points={d.accounts_by_month} unit="nouveaux comptes" label="Nouveaux comptes par mois, sur douze mois" name={MONTH} partial={running} />
+          </Card>
+          <Card title="Élèves actifs par semaine">
+            <TimeChart kind="line" points={d.active_by_week} unit="élèves actifs" label="Élèves actifs par semaine, sur douze semaines" name={WEEK} partial={running} />
+          </Card>
+        </div>
+        <p className="small muted">Un élève est « actif » s’il a terminé une leçon, rendu un devoir ou envoyé un quiz. Les comptes supprimés ne sont plus comptés.</p>
       </div>
 
       <Card title="Accès rapide">
         <div className="quick-grid">
           {([
-            { to: '/admin/personnes?type=inst_scolaire', icon: 'co_present', title: 'Valider les candidatures', hint: 'Intervenants en attente', count: data.pending_instructors },
+            { to: '/admin/inscriptions', icon: 'how_to_reg', title: 'Traiter les inscriptions', hint: 'Élèves et intervenants', count: d.reviews.pending },
             { to: '/admin/personnes', icon: 'group', title: 'Gérer les comptes', hint: 'Fiches, statuts, rôles' },
+            { to: '/admin/ecoles', icon: 'apartment', title: 'Établissements', hint: 'Responsables, années, classes' },
             { to: '/admin/affectations', icon: 'assignment_ind', title: 'Affecter les intervenants', hint: 'Classes et matières' },
             { to: '/admin/cours', icon: 'menu_book', title: 'Tous les cours', hint: 'Créer, publier, archiver' },
             { to: '/documents', icon: 'upload_file', title: 'Documents & annales', hint: 'Déposer, consulter, supprimer' },
@@ -168,7 +202,7 @@ export function AdminDashboard() {
             { to: '/questions', icon: 'help', title: 'Questions des élèves', hint: 'Sans réponse', count: data.questions_open },
             { to: '/calendrier', icon: 'calendar_month', title: 'Calendrier', hint: 'Séances de la semaine' },
             { to: '/admin/annonces', icon: 'campaign', title: 'Publier une annonce', hint: 'Tous, élèves, une classe…' },
-            { to: '/admin/referentiel', icon: 'apartment', title: 'Classes & matières', hint: 'Programme par niveau' },
+            { to: '/admin/referentiel', icon: 'category', title: 'Classes & matières', hint: 'Programme par niveau' },
             { to: '/admin/moderation', icon: 'shield', title: 'Modération', hint: 'Signalements, questions, discussions', count: data.reports },
             { to: '/admin/journal', icon: 'fact_check', title: 'Journal', hint: 'Opérations sensibles' },
             { to: '/messages', icon: 'chat', title: 'Messagerie', hint: 'Écrire à un membre' },
@@ -185,7 +219,8 @@ export function AdminDashboard() {
       </Card>
 
       <div className="grid-dash">
-        <Card title="Élèves par classe"><BarList items={data.students_by_class} /></Card>
+        <Card title="Élèves et étudiants par niveau"><BarList items={d.by_level} /></Card>
+        <Card title="Par établissement"><BarList items={d.by_school} /></Card>
         <Card title="Cours publiés par matière"><BarList items={data.courses_by_subject} /></Card>
         <AssistantIndexCard />
         <Card title="Activité des 8 dernières semaines" className="span-2">
@@ -204,5 +239,30 @@ export function AdminDashboard() {
         </Card>
       </div>
     </>
+  );
+}
+
+/** Durées toutes prêtes d'abord ; deux dates pour le reste. */
+function PeriodFilter({ period, today, onChange }: { period: Period & { preset: string }; today: string; onChange: (p: Record<string, string>) => void }) {
+  const [custom, setCustom] = useState(!period.preset);
+  const [f, setF] = useState<Period>({ from: period.from, to: period.to });
+  return (
+    <form className="toolbar" onSubmit={(e) => { e.preventDefault(); onChange({ du: f.from, au: f.to }); }}>
+      <select value={custom ? 'dates' : period.preset} aria-label="Période" onChange={(e) => {
+        if (e.target.value === 'dates') return setCustom(true);
+        setCustom(false); onChange(e.target.value === '30' ? {} : { periode: e.target.value });
+      }}>
+        {Object.entries(PRESETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        <option value="dates">Choisir les dates…</option>
+      </select>
+      {custom && (
+        <>
+          <input type="date" value={f.from} max={f.to || today} onChange={(e) => setF({ ...f, from: e.target.value })} aria-label="Du" required />
+          <input type="date" value={f.to} min={f.from} max={today} onChange={(e) => setF({ ...f, to: e.target.value })} aria-label="Au" required />
+          <Button type="submit" variant="secondary">Afficher</Button>
+        </>
+      )}
+      <span className="small muted crm-period">du {formatDate(period.from)} au {formatDate(period.to)}</span>
+    </form>
   );
 }

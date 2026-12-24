@@ -1,10 +1,13 @@
 export type Role = 'admin' | 'instructor' | 'student';
 export type ProfileStatus = 'pending' | 'active' | 'suspended';
+/** Compte en attente auquel l'administration a déjà répondu : précision demandée, ou refus */
+export type ReviewState = 'to_check' | 'rejected';
 
 export interface Profile {
   id: string;
   role: Role;
   status: ProfileStatus;
+  review_state: ReviewState | null;
   first_name: string;
   last_name: string;
   avatar_url: string | null;
@@ -53,6 +56,12 @@ export interface SchoolProgram {
   created_at: string;
 }
 
+/** Année scolaire ouverte par l'administration */
+export interface SchoolYear { id: number; label: string; starts_on: string; ends_on: string; is_current: boolean }
+
+/** Classe d'un établissement pour une année (« 6e A, 2026-2027 ») ; class_id est son niveau */
+export interface ClassGroup { id: string; school_id: string; year_id: number; class_id: number; program_id: string | null; name: string }
+
 export interface School {
   id: string;
   name: string;
@@ -98,6 +107,7 @@ export interface Course {
   school?: Pick<School, 'name'> | null;
   program_id: string | null;
   program?: Pick<SchoolProgram, 'name'> | null;
+  group_id: string | null;
   published_at: string | null;
   created_at: string;
   subject?: Pick<Subject, 'name' | 'color'>;

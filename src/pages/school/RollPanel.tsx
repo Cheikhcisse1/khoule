@@ -3,6 +3,7 @@ import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { formatDate, fullName } from '../../lib/format';
 import { isHigher } from '../../lib/schools';
+import { fetchCurrentGroups } from '../../lib/classes';
 import type { Course, SchoolProgram, SchoolStaff } from '../../lib/types';
 import { Icon } from '../../components/Icon';
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorBox, Field, Modal, Spinner, useAction } from '../../components/ui';
@@ -13,8 +14,8 @@ export function RollPanel({ st, students, myClasses, programs, courses }:
   { st: SchoolStaff; students: SchoolStudent[]; myClasses: ClassRef[]; programs: SchoolProgram[]; courses: Course[] }) {
   const higher = isHigher(st.school?.kind);
   const { data, error, loading, reload } = useLoad(async () =>
-    must(await supabase.from('attendance_sheets').select('id, class_id, program_id, course_id, day, label, marks:attendance_marks(student_id, status, note)')
-      .eq('school_id', st.school_id).order('day', { ascending: false }).order('created_at', { ascending: false }).limit(60)) as Sheet[], [st.school_id]);
+    must(await supabase.from('attendance_sheets').select('id, class_id, program_id, group_id, course_id, day, label, group:class_groups(name), marks:attendance_marks(student_id, status, note)')
+      .eq('school_id', st.school_id).order('day', { ascending: false }).order('created_at', { ascending: false }).limit(60)) as unknown as Sheet[], [st.school_id]);
   const [editing, setEditing] = useState<Sheet | 'new' | null>(null);
   const { run } = useAction();
 
@@ -37,7 +38,7 @@ export function RollPanel({ st, students, myClasses, programs, courses }:
               {data.map((s) => (
                 <tr key={s.id}>
                   <td>{formatDate(s.day)}</td>
-                  <td>{code(s.class_id)}{s.program_id ? <span className="small muted"> · {programs.find((p) => p.id === s.program_id)?.name}</span> : ''}</td>
+                  <td>{s.group?.name ?? code(s.class_id)}{s.program_id ? <span className="small muted"> · {programs.find((p) => p.id === s.program_id)?.name}</span> : ''}</td>
                   <td>{s.label || '—'}</td>
                   <td>{count(s, 'present')}</td>
                   <td>{count(s, 'absent') ? <Badge tone="danger">{count(s, 'absent')}</Badge> : 0}</td>
@@ -70,12 +71,21 @@ function RollModal({ st, sheet, students, myClasses, programs, courses, onClose,
   const firstClass = myClasses.find((c) => students.some((s) => s.class_id === c.id)) ?? myClasses[0];
   const [f, setF] = useState({
     class_id: String(sheet?.class_id ?? firstClass?.id ?? ''), program_id: sheet?.program_id ?? '',
-    course_id: sheet?.course_id ?? '', day: sheet?.day ?? iso(new Date()), label: sheet?.label ?? '',
+    group_id: sheet?.group_id ?? '', course_id: sheet?.course_id ?? '', day: sheet?.day ?? iso(new Date()), label: sheet?.label ?? '',
   });
   const [marks, setMarks] = useState<Record<string, Status>>(() => Object.fromEntries((sheet?.marks ?? []).map((m) => [m.student_id, m.status])));
   const { busy, run } = useAction();
+  // Classes de l'établissement (6e A, 6e B…) : facultatives, l'appel par niveau reste possible
+  const { data: groups } = useLoad(() => fetchCurrentGroups(st.school_id), [st.school_id]);
+  const { data: members, error: membersError } = useLoad(async () => (f.group_id
+    ? { group: f.group_id, ids: (must(await supabase.from('class_group_members').select('student_id').eq('group_id', f.group_id).is('left_at', null)) as { student_id: string }[]).map((m) => m.student_id) }
+    : null), [f.group_id]);
+  const waiting = !!f.group_id && members?.group !== f.group_id;
+  // Feuille déjà faite : on garde aussi les élèves qui ont quitté la classe depuis
+  const inGroup = (id: string) => !f.group_id || (!waiting && members!.ids.includes(id)) || !!sheet?.marks.some((m) => m.student_id === id);
+  const levelGroups = (groups ?? []).filter((g) => String(g.class_id) === f.class_id);
 
-  const roster = students.filter((s) => String(s.class_id) === f.class_id && (!f.program_id || s.program_id === f.program_id))
+  const roster = students.filter((s) => String(s.class_id) === f.class_id && (!f.program_id || s.program_id === f.program_id) && inGroup(s.profile_id))
     .sort((a, b) => a.profile.last_name.localeCompare(b.profile.last_name));
   const classCourses = courses.filter((c) => String(c.class_id) === f.class_id);
   const statusOf = (id: string): Status => marks[id] ?? 'present';
@@ -85,7 +95,7 @@ function RollModal({ st, sheet, students, myClasses, programs, courses, onClose,
     e.preventDefault();
     void run(async () => {
       if (!roster.length) throw new Error('Aucun élève validé dans cette classe.');
-      const fields = { class_id: Number(f.class_id), program_id: f.program_id || null, course_id: f.course_id || null, day: f.day, label: f.label.trim() };
+      const fields = { class_id: Number(f.class_id), program_id: f.program_id || null, group_id: f.group_id || null, course_id: f.course_id || null, day: f.day, label: f.label.trim() };
       const id = sheet
         ? (must(await supabase.from('attendance_sheets').update(fields).eq('id', sheet.id)), sheet.id)
         : (must(await supabase.from('attendance_sheets').insert({ school_id: st.school_id, ...fields }).select('id').single()) as { id: string }).id;
@@ -100,11 +110,20 @@ function RollModal({ st, sheet, students, myClasses, programs, courses, onClose,
     <Modal open onClose={onClose} title={sheet ? 'Modifier l’appel' : 'Faire l’appel'} wide>
       <form className="form" onSubmit={save}>
         <div className="grid-2">
-          <Field label={higher ? 'Niveau' : 'Classe'} required>
-            <select value={f.class_id} onChange={(e) => setF({ ...f, class_id: e.target.value, program_id: '', course_id: '' })} disabled={!!sheet}>
+          <Field label={higher || groups?.length ? 'Niveau' : 'Classe'} required>
+            <select value={f.class_id} onChange={(e) => setF({ ...f, class_id: e.target.value, program_id: '', group_id: '', course_id: '' })} disabled={!!sheet}>
               {myClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </Field>
+          {(levelGroups.length > 0 || sheet?.group_id) && (
+            <Field label="Classe">
+              <select value={f.group_id} onChange={(e) => setF({ ...f, group_id: e.target.value })} disabled={!!sheet}>
+                <option value="">Tout le niveau</option>
+                {sheet?.group_id && !levelGroups.some((g) => g.id === sheet.group_id) && <option value={sheet.group_id}>{sheet.group?.name}</option>}
+                {levelGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            </Field>
+          )}
           <Field label="Date" required><input type="date" value={f.day} onChange={(e) => setF({ ...f, day: e.target.value })} required /></Field>
           {higher && programs.length > 0 && (
             <Field label="Filière">
@@ -122,7 +141,7 @@ function RollModal({ st, sheet, students, myClasses, programs, courses, onClose,
           </Field>
           <Field label="Créneau" hint="Ex. : 8h–10h Mathématiques"><input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} maxLength={120} /></Field>
         </div>
-        {roster.length ? (
+        {membersError ? <ErrorBox error={membersError} /> : waiting ? <Spinner /> : roster.length ? (
           <ul className="roll">
             {roster.map((s) => (
               <li key={s.profile_id}>
@@ -137,11 +156,11 @@ function RollModal({ st, sheet, students, myClasses, programs, courses, onClose,
               </li>
             ))}
           </ul>
-        ) : <Empty icon="group" title="Aucun élève validé dans cette classe" />}
+        ) : <Empty icon="group" title={f.group_id ? 'Aucun élève dans cette classe : ajoutez-les dans l’onglet Classes' : 'Aucun élève validé dans cette classe'} />}
         <p className="small muted">P = présent · A = absent · R = en retard · E = excusé</p>
         <div className="modal-actions">
           <Button type="button" variant="ghost" onClick={onClose}>Annuler</Button>
-          <Button type="submit" loading={busy} disabled={!roster.length}>Enregistrer l’appel ({roster.length})</Button>
+          <Button type="submit" loading={busy} disabled={waiting || !roster.length}>Enregistrer l’appel ({roster.length})</Button>
         </div>
       </form>
     </Modal>

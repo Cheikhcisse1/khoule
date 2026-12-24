@@ -2,11 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { fullName } from '../../lib/format';
-import { SCHOOL_KINDS, STAFF_TITLES } from '../../lib/schools';
+import { SCHOOL_KINDS, STAFF_TITLES, isHigher } from '../../lib/schools';
 import type { School, SchoolStaff } from '../../lib/types';
 import { Icon } from '../../components/Icon';
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorBox, Field, Modal, PageHeader, Spinner, useAction } from '../../components/ui';
 import { FunctionsHttpError } from '@supabase/supabase-js';
+import { SchoolClasses, SchoolYears } from './SchoolYears';
 
 interface Credentials { name?: string; school?: string; email: string; password: string }
 
@@ -58,13 +59,14 @@ type Row = School & { staff: SchoolStaff[]; students: { count: number }[] };
 export function AdminSchools() {
   const [f, setF] = useState({ name: '', kind: 'lycee', city: '' });
   const { busy, run } = useAction();
-  const { data, error, loading, reload } = useLoad(async () =>
+  const [years, setYears] = useState(0);   // une année ouverte ou changée : les classes affichées se relisent
+  const { data, error, reload } = useLoad(async () =>
     must(await supabase.from('schools')
       .select('*, staff:school_staff(school_id, user_id, title, scope, class_ids, profile:profiles(first_name,last_name)), students(count)')
-      .order('name')) as unknown as Row[], []);
+      .eq('students.school_status', 'approved').order('name')) as unknown as Row[], []);
 
-  if (loading) return <Spinner />;
-  if (error || !data) return <ErrorBox error={error ?? ''} onRetry={reload} />;
+  if (error) return <ErrorBox error={error} onRetry={reload} />;
+  if (!data) return <Spinner />;
 
   const create = (e: FormEvent) => {
     e.preventDefault();
@@ -79,6 +81,7 @@ export function AdminSchools() {
     <>
       <PageHeader title="Établissements" subtitle="Chaque établissement a son espace : ses responsables ne voient et ne gèrent que leur école." />
       <div className="split">
+        <div className="stack">
         <Card title="Nouvel établissement">
           <form className="form" onSubmit={create}>
             <Field label="Nom" required><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required minLength={2} placeholder="Ex. : Lycée de Khoulé, Université Cheikh Anta Diop" /></Field>
@@ -93,16 +96,18 @@ export function AdminSchools() {
             <Button type="submit" loading={busy}>Créer l’établissement</Button>
           </form>
         </Card>
+        <SchoolYears onChange={() => setYears((n) => n + 1)} />
+        </div>
         <section className="stack">
           {data.length === 0 && <Card><Empty icon="apartment" title="Aucun établissement pour l’instant" /></Card>}
-          {data.map((s) => <SchoolCard key={s.id} school={s} onChange={reload} />)}
+          {data.map((s) => <SchoolCard key={s.id} school={s} years={years} onChange={reload} />)}
         </section>
       </div>
     </>
   );
 }
 
-function SchoolCard({ school, onChange }: { school: Row; onChange: () => Promise<void> }) {
+function SchoolCard({ school, years, onChange }: { school: Row; years: number; onChange: () => Promise<void> }) {
   const [f, setF] = useState({ email: '', title: 'directeur' });
   const [nf, setNf] = useState({ first_name: '', last_name: '', title: 'directeur', email: '' });
   const [creds, setCreds] = useState<Credentials | null>(null);
@@ -137,7 +142,7 @@ function SchoolCard({ school, onChange }: { school: Row; onChange: () => Promise
         onConfirm={() => void run(async () => { must(await supabase.from('schools').delete().eq('id', school.id)); await onChange(); }, 'Établissement supprimé.')} aria-label="Supprimer" title="Supprimer"><Icon name="delete" /></ConfirmButton>
     }>
       <p className="small muted">
-        <Badge>{SCHOOL_KINDS[school.kind]}</Badge> {school.city ?? ''} · {school.students?.[0]?.count ?? 0} élève(s) rattaché(s)
+        <Badge>{SCHOOL_KINDS[school.kind]}</Badge> {school.city ?? ''} · {school.students?.[0]?.count ?? 0} {isHigher(school.kind) ? 'étudiant(s)' : 'élève(s)'} validé(s)
       </p>
       <h4 className="section-title">Responsables</h4>
       {school.staff.length ? (
@@ -191,6 +196,7 @@ function SchoolCard({ school, onChange }: { school: Row; onChange: () => Promise
             le propriétaire du domaine pourrait demander un nouveau mot de passe et prendre le compte.</p>
         </form>
       </details>
+      <SchoolClasses school={school} version={years} />
       {creds && <CredentialsModal c={creds} onClose={() => setCreds(null)} />}
       {emailFor && <EmailModal st={emailFor} onClose={() => setEmailFor(null)} />}
     </Card>

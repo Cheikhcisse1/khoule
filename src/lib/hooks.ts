@@ -51,6 +51,12 @@ export function useKeepPlace(firstId: string | undefined, thread: string | null)
   return box;
 }
 
+/** Formulaires qui s'enregistrent chacun de leur côté : sait si l'un d'eux a des changements non enregistrés. À poser sur l'élément qui l'entoure. */
+export function useUnsaved() {
+  const [dirty, setDirty] = useState(false);
+  return { dirty, props: { onChange: () => setDirty(true), onSubmit: () => setDirty(false) } };
+}
+
 // Référentiels (classes, matières, programme) : chargés une fois puis mis en cache
 let refCache: Promise<RefData> | null = null;
 

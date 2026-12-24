@@ -9,7 +9,9 @@ import { AvailabilityList } from '../../components/Availability';
 import { useAccountActions } from '../../components/crm/accountActions';
 import { JournalList } from '../../components/crm/JournalList';
 import { StatusBadge } from '../../components/crm/StatusBadge';
-import { RejectModal, UserEditModal } from '../../components/crm/UserModals';
+import { ReasonModal, type MotivatedDecision } from '../../components/crm/ReasonModal';
+import { ReviewHistory } from '../../components/crm/ReviewHistory';
+import { UserEditModal } from '../../components/crm/UserModals';
 import { Icon } from '../../components/Icon';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, ErrorBox, PageHeader, Progress, Spinner, StatCard, Tabs, type TabItem } from '../../components/ui';
 import { FOLLOW_KINDS } from '../school/FollowupModal';
@@ -46,10 +48,10 @@ function Sheet({ data, isSelf, meId, reload, className, higher }:
   const p = data.profile;
   const [tab, setTab] = useState<Tab>('apercu');
   const [editing, setEditing] = useState(false);
-  const [rejecting, setRejecting] = useState(false);
+  const [asking, setAsking] = useState<MotivatedDecision | null>(null);
   const navigate = useNavigate();
   const { isSuper, supers, canManageAdmins } = usePlatformRights(meId);
-  const { busy, review, setStatus, remove, setLevel } = useAccountActions(reload);
+  const { busy, decide, remove, setLevel } = useAccountActions(reload);
 
   const student = data.student;
   const inst = data.instructor;
@@ -81,7 +83,7 @@ function Sheet({ data, isSelf, meId, reload, className, higher }:
           <div>
             <div className="row">
               <Badge tone="info">{data.staff.length ? STAFF_TITLES[data.staff[0].title] ?? 'Responsable' : roleLabel(p.role, { higherEd: higher })}</Badge>
-              <StatusBadge status={p.status} />
+              <StatusBadge status={p.status} review={p.review_state} />
               {data.level && <Badge tone="success">{LEVEL_LABEL[data.level]}</Badge>}
               {inst?.application_status === 'rejected' && <Badge tone="danger">Candidature refusée</Badge>}
               {isSelf && <Badge>Vous</Badge>}
@@ -90,9 +92,11 @@ function Sheet({ data, isSelf, meId, reload, className, higher }:
           </div>
         </div>
         <div className="row">
-          {p.role === 'student' && p.status === 'pending' && <Button loading={busy} onClick={() => void setStatus(p, 'active')}>✓ Valider</Button>}
-          {candidate && <Button loading={busy} onClick={() => void review(p, 'approved')}>✓ Valider la candidature</Button>}
-          {candidate && inst.application_status !== 'rejected' && <Button variant="ghost" onClick={() => setRejecting(true)}>Refuser</Button>}
+          {p.role === 'student' && p.status === 'pending' && <Button loading={busy} onClick={() => void decide(p, 'approved')}>✓ Valider</Button>}
+          {candidate && <Button loading={busy} onClick={() => void decide(p, 'approved')}>✓ Valider la candidature</Button>}
+          {(p.role === 'student' || candidate) && p.status === 'pending' && <Button variant="ghost" onClick={() => setAsking('to_check')}>Demander une précision</Button>}
+          {(p.role === 'student' ? p.status === 'pending' && p.review_state !== 'rejected' : candidate && inst.application_status !== 'rejected')
+            && <Button variant="ghost" onClick={() => setAsking('rejected')}>Refuser</Button>}
           <Button variant="secondary" onClick={() => setEditing(true)}><Icon name="edit" /> Modifier</Button>
           {!isSelf && <Link className="btn btn-ghost" to={`/messages?avec=${p.id}`}><Icon name="chat" /> Écrire</Link>}
           {p.role === 'instructor' && !candidate && <Link className="btn btn-ghost" to={`/admin/affectations?intervenant=${p.id}`}>Affecter</Link>}
@@ -104,8 +108,8 @@ function Sheet({ data, isSelf, meId, reload, className, higher }:
             <ConfirmButton variant="ghost" message={`Retirer le titre de super administrateur à ${fullName(p)} ?`} onConfirm={() => void setLevel(p, null)}>Retirer le titre</ConfirmButton>
           )}
           {!isSelf && !locked && (p.status === 'suspended'
-            ? <Button variant="secondary" loading={busy} onClick={() => void setStatus(p, 'active')}>Réactiver</Button>
-            : <ConfirmButton variant="ghost" message={`Suspendre le compte de ${fullName(p)} ?`} onConfirm={() => void setStatus(p, 'suspended')}>Suspendre</ConfirmButton>)}
+            ? <Button variant="secondary" loading={busy} onClick={() => void decide(p, 'reactivated')}>Réactiver</Button>
+            : <Button variant="ghost" onClick={() => setAsking('suspended')}>Suspendre</Button>)}
           {deletable && (
             <ConfirmButton variant="ghost" message={`Supprimer DÉFINITIVEMENT ${fullName(p)} et toutes ses données ?`}
               onConfirm={() => void remove(p, () => navigate('/admin/personnes', { replace: true }))}><Icon name="delete" /> Supprimer</ConfirmButton>
@@ -184,16 +188,20 @@ function Sheet({ data, isSelf, meId, reload, className, higher }:
           </>
         )}
         {tab === 'historique' && (
-          <Card title="Historique">
+          <>
+          <Card title="Décisions sur le compte"><ReviewHistory userId={p.id} version={`${p.status}-${p.review_state}-${inst?.application_status}-${student?.school_status}`} /></Card>
+          <Card title="Journal">
             {!isSuper && <p className="small muted" style={{ marginTop: 0 }}>Vos propres actions sur ce compte. L’historique complet est réservé au super administrateur.</p>}
             <JournalList filters={{ person_id: p.id }} linkPeople hidePerson />
           </Card>
+          </>
         )}
       </div>
 
       {editing && <UserEditModal userId={p.id} isSelf={isSelf} canManageAdmins={canManageAdmins} onClose={() => setEditing(false)}
         onSaved={() => { setEditing(false); void reload(); }} />}
-      {rejecting && <RejectModal user={p} onClose={() => setRejecting(false)} onConfirm={(r) => { setRejecting(false); void review(p, 'rejected', r); }} />}
+      {asking && <ReasonModal decision={asking} person={p} busy={busy} onClose={() => setAsking(null)}
+        onConfirm={(r) => void decide(p, asking, r).then((ok) => { if (ok) setAsking(null); })} />}
     </>
   );
 }

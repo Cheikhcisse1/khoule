@@ -1,6 +1,6 @@
 # Architecture du CRM intégré
 
-> **Statut : validé le 24 décembre 2026, avec les choix D1 à D6.** Lot 2 développé et testé en local, pas encore en ligne.
+> **Statut : validé le 24 décembre 2026, avec les choix D1 à D6.** Lot 2 en ligne. Lot 3 développé et testé en local, pas encore en ligne.
 > Le détail des tables est dans [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), l'existant dans [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 1. Principes
@@ -140,6 +140,8 @@ Pas de classement entre enseignants : ces chiffres servent à aider, pas à note
 ### 5.4 Établissements
 Ajout des **années scolaires** et des **classes d'établissement** (« 6e A, 2026-2027 »), distinctes des niveaux nationaux déjà présents (« 6e »).
 Les classes sont facultatives : une école qui n'en crée pas continue comme aujourd'hui.
+L'administration ouvre les années (`/admin/ecoles`) ; la direction crée ses classes et y place ses élèves (onglet « Classes » de l'espace école).
+Une année terminée reste consultable, avec les effectifs qu'elle avait à sa fin.
 
 ### 5.5 Inscriptions
 
@@ -154,6 +156,9 @@ Les classes sont facultatives : une école qui n'en crée pas continue comme auj
 « À vérifier » et « Refusée » restent des comptes `pending` : ils n'ouvrent **aucun** droit, sans modifier une seule règle d'accès.
 Chaque décision est historisée (qui, quand, motif) et la personne est prévenue.
 Une inscription est **incomplète** s'il manque la classe ou, pour un mineur, le contact du responsable légal ou son accord ; c'est calculé, pas saisi.
+
+Écran : `/admin/inscriptions`. Une personne à qui une précision est demandée corrige son dossier et le renvoie elle-même dans la file.
+L'établissement garde sa propre décision sur ses élèves ; elle n'ouvre pas un compte que l'administration a mis « à vérifier » ou refusé.
 
 ### 5.6 Suivi pédagogique
 Progression par matière et par niveau, à partir des notes, quiz et leçons. Un enseignant ne voit que les élèves de ses cours.
@@ -245,7 +250,8 @@ puis pull request. Rien n'est appliqué à la base en ligne ni publié sans acco
 
 La page `/confidentialite` devra changer **avant** la mise en ligne des lots concernés :
 
-- lot 2 : existence et durée du journal ;
+- lot 2 : existence et durée du journal (fait) ;
+- lot 3 : historique des décisions sur les inscriptions, avec leur motif (fait) ;
 - lot 5 : espace parent (elle annonce aujourd'hui que les observations ne sont visibles que de l'établissement et de l'administration), alertes de difficulté.
 
 La situation de la plateforme vis-à-vis de la loi sénégalaise 2008-12 (déclaration auprès de la CDP) est à vérifier avec un juriste ou la CDP.

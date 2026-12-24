@@ -1,6 +1,6 @@
 # Schéma de base du CRM
 
-> **Statut : validé le 24 décembre 2026.** Migrations 30 à 32 écrites et testées en local, pas encore appliquées à la base en ligne.
+> **Statut : validé le 24 décembre 2026.** Migrations 30 à 32 en ligne. Migrations 33 et 34 écrites et testées en local, pas encore appliquées à la base en ligne.
 > Les suivantes restent à écrire.
 > Principes, rôles et lots : [ARCHITECTURE_CRM.md](ARCHITECTURE_CRM.md).
 
@@ -15,8 +15,8 @@ Base : PostgreSQL de Supabase. 56 tables existantes, 29 migrations. Le CRM ajout
 | students, teachers | `students`, `instructors` | existe |
 | parents, parent_student_relationships | `profiles` (rôle `parent`), `parent_links` | à ajouter |
 | institutions | `schools`, `school_programs`, `school_teachers` | existe |
-| classes | `classes` (niveaux), `class_groups` (classes réelles) | `class_groups` à ajouter |
-| enrollments | `enrollments` (cours), `account_reviews` (comptes) | `account_reviews` à ajouter |
+| classes | `classes` (niveaux), `class_groups` (classes réelles) | migration 34 |
+| enrollments | `enrollments` (cours), `account_reviews` (comptes) | migration 33 |
 | subjects, courses, lessons, videos | `subjects`, `courses`, `lessons`, `videos` | existe |
 | exercises, assessments | `exercises`, `assignments`, `quizzes` | existe |
 | assessment_results | `submissions`, `grades`, `quiz_attempts` | existe |
@@ -101,14 +101,18 @@ La règle de lecture de `profiles` calcule une fois la liste des personnes visib
 | `school_id` | uuid | → `schools`, obligatoire si `scope = school` |
 | `decision` | text | `to_check`, `approved`, `rejected`, `suspended`, `reactivated` |
 | `reason` | text, 1 000 car. | obligatoire pour `to_check`, `rejected`, `suspended` ; visible de la personne |
+| `from_status` | text | statut avant la décision : un compte suspendu avant d'être validé redevient « en attente » |
 | `decided_by`, `decided_at` | uuid, timestamptz | |
 
 Colonne ajoutée : `profiles.review_state` (`to_check`, `rejected` ou vide), protégée par `protect_profile_fields()`.
 Elle ne s'emploie qu'avec le statut `pending`, donc sans ouvrir de droit.
 
 Fonction `review_account(personne, décision, motif)` : met à jour le compte, écrit l'historique et prévient la personne, en une transaction.
-`review_instructor()` et `school_review_student()` gardent leur signature et écrivent aussi dans l'historique ;
-la seconde préviendra désormais l'élève en cas de refus.
+`review_instructor()` garde sa signature et écrit aussi dans l'historique. `school_review_student()` reçoit un motif facultatif
+(les appels à deux paramètres restent valables) et prévient l'élève en cas de refus.
+`resubmit_application()` : la personne à qui une précision est demandée renvoie son dossier, une fois par demande.
+`crm_enrollments(filtres, page)` : la file des inscriptions, par état. `account_states()` est la seule définition des états.
+Une modification directe du statut (ancien site, éditeur SQL) est inscrite à l'historique, sans motif.
 L'historique commence à la mise en service : les décisions passées ne sont pas reconstituées.
 
 ## 6. Migration 34 — années, classes, indicateurs (lot 3)
@@ -132,9 +136,13 @@ un élève n'a qu'une classe en cours par année (index unique partiel quand `le
 Un déclencheur vérifie que l'élève est validé dans la même école et au même niveau.
 
 Colonnes facultatives : `attendance_sheets.group_id`, `courses.group_id`. Vides, elles laissent le comportement actuel.
-Dans cette version, `courses.group_id` sert au classement et n'ouvre ni ne ferme aucun accès.
+Dans cette version, `courses.group_id` limite la liste d'appel du cours et n'ouvre ni ne ferme aucun accès.
 
-Fonction `crm_dashboard(début, fin)` : indicateurs définis au § 5.1 de l'architecture. `admin_stats()` reste en place tant que l'ancien écran l'utilise.
+Les élèves entrent et sortent par `class_group_assign()` et `class_group_remove()`. Un élève qui change d'établissement, de niveau ou de filière
+quitte sa classe automatiquement ; la date de départ est gardée. L'année courante se change par `set_current_year()`.
+
+Fonction `crm_dashboard(début, fin)` : indicateurs définis au § 5.1 de l'architecture. Période de 1 100 jours au plus.
+`admin_stats()` reste en place : le tableau de bord en tire les totaux du jour (cours, séances à venir, copies à corriger, questions).
 
 ## 7. Migration 35 — suivi pédagogique (lot 4)
 
@@ -232,6 +240,12 @@ insert into public.platform_staff (user_id, level)
 select p.id, 'super_admin' from public.profiles p join auth.users u on u.id = p.id
 where u.email = '<adresse>' and p.role = 'admin';
 ```
+
+### Lot 3 : ordre à suivre
+
+1. Appliquer les migrations 33 puis 34. L'ancien site continue de fonctionner.
+2. Publier le site.
+3. Ouvrir l'année scolaire dans Administration, Établissements.
 
 Téléphone perdu : le propriétaire du projet retire la vérification du compte dans Supabase (Authentication, Users), puis l'administrateur l'active de nouveau.
 

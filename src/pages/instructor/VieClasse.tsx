@@ -113,9 +113,9 @@ function CourseRollModal({ course, sheet, onClose, onSaved }:
     void run(async () => {
       if (!roster?.length) throw new Error('Aucun élève à appeler pour ce cours.');
       const id = sheet
-        ? (must(await supabase.from('attendance_sheets').update({ day: f.day, label: f.label.trim() }).eq('id', sheet.id)), sheet.id)
+        ? (must(await supabase.from('attendance_sheets').update({ day: f.day, label: f.label.trim(), group_id: course.group_id }).eq('id', sheet.id)), sheet.id)
         : (must(await supabase.from('attendance_sheets').insert({
-            school_id: course.school_id, class_id: course.class_id, program_id: course.program_id, course_id: course.id,
+            school_id: course.school_id, class_id: course.class_id, program_id: course.program_id, group_id: course.group_id, course_id: course.id,
             day: f.day, label: f.label.trim(),
           }).select('id').single()) as { id: string }).id;
       must(await supabase.from('attendance_marks').upsert(roster.map((s) => ({ sheet_id: id, student_id: s.profile_id, status: statusOf(s.profile_id) }))));

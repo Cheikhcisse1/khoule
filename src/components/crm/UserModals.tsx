@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad, useRefData } from '../../lib/hooks';
 import { INSTRUCTOR_TYPES, ROLE_LABEL, formatDate, fullName } from '../../lib/format';
-import type { Instructor, PersonName, Profile, ProfileStatus, Role, Student } from '../../lib/types';
+import type { Instructor, Profile, ProfileStatus, Role, Student } from '../../lib/types';
 import { Icon } from '../Icon';
 import { Button, ErrorBox, Field, Modal, Spinner, useAction } from '../ui';
 
@@ -126,19 +126,6 @@ function UserEditForm({ user, isSelf, canManageAdmins, onClose, onSaved }: { use
           <Button type="submit" loading={busy}>Enregistrer</Button>
         </div>
       </form>
-    </Modal>
-  );
-}
-
-export function RejectModal({ user, onClose, onConfirm }: { user: PersonName; onClose: () => void; onConfirm: (reason: string) => void }) {
-  const [reason, setReason] = useState('');
-  return (
-    <Modal open onClose={onClose} title={`Refuser la candidature de ${fullName(user)}`}>
-      <Field label="Motif (communiqué à l’intervenant)"><textarea rows={4} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-      <div className="modal-actions">
-        <Button variant="ghost" onClick={onClose}>Annuler</Button>
-        <Button variant="danger" onClick={() => onConfirm(reason)}>Refuser</Button>
-      </div>
     </Modal>
   );
 }

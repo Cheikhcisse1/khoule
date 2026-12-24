@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { JOURNAL_GROUPS, PEOPLE_KINDS, describeEntry, readFilters, writeFilters } from './crm';
+import { describeReview, missingText, readEnrollmentFilters, statusLabel, writeEnrollmentFilters } from './enrollments';
+import { isPastYear, membersOf, nextYear } from './classes';
+import { percent, readPeriod, ticks } from './dashboard';
 import migration from '../../supabase/migrations/20261224000030_roles_journal.sql?raw';
 
 const entry = (action: string, details: Record<string, unknown> = {}, course: string | null = null) => describeEntry({ action, details, course });
@@ -24,7 +27,9 @@ describe('filtres de la liste dans l’adresse', () => {
 
 describe('journal', () => {
   // Toute opération que la base sait écrire a une phrase et une catégorie : sinon l'écran afficherait un code
-  const actions = [...new Set([...migration.matchAll(/'((?:role|status|account|platform|staff|guardian|grade|course|person|backup)\.[a-z_]+)'/g)].map((m) => m[1])), 'person.open'];
+  const actions = [...new Set([...migration.matchAll(/'((?:role|status|account|platform|staff|guardian|grade|course|person|backup)\.[a-z_]+)'/g)].map((m) => m[1])), 'person.open',
+    // Écrites par le déclencheur audit_review, qui assemble le nom
+    'review.to_check', 'review.rejected', 'review.approved'];
   it('connaît toutes les opérations écrites par la base', () => {
     expect(actions.length).toBeGreaterThan(15);
     for (const a of actions) {
@@ -41,5 +46,61 @@ describe('journal', () => {
   it('supporte une ligne incomplète ou inconnue', () => {
     expect(entry('guardian.update')).toBe('Responsable légal modifié : ');
     expect(entry('futur.action')).toBe('futur.action');
+  });
+});
+
+describe('inscriptions', () => {
+  it('garde les filtres dans l’adresse et ignore une adresse modifiée', () => {
+    const f = { state: 'to_check', kind: 'eleves', class_id: '7', school_id: 'abc', incomplete: true, q: 'Awa', page: 2 } as const;
+    expect(readEnrollmentFilters(new URLSearchParams(writeEnrollmentFilters({ ...f })))).toEqual(f);
+    expect(writeEnrollmentFilters(readEnrollmentFilters(new URLSearchParams('etat=pirate&type=toString&page=0')))).toEqual({});
+  });
+  it('nomme les décisions et les états', () => {
+    expect(describeReview({ decision: 'rejected', scope: 'school' })).toBe('Refus par l’établissement');
+    expect(describeReview({ decision: 'approved', scope: 'application' })).toBe('Validation de la candidature');
+    expect(describeReview({ decision: 'to_check', scope: 'application' })).toBe('Précision demandée');
+    expect(statusLabel('pending', 'to_check')).toBe('À vérifier');
+    expect(statusLabel('active', null)).toBe('Actif');
+    expect(missingText(['class'])).toBe('la classe');
+    expect(missingText(['class', 'guardian', 'consent'])).toBe('la classe, le contact du responsable légal et l’accord du responsable légal');
+  });
+});
+
+describe('années et classes', () => {
+  const year = { id: 1, label: '2025-2026', starts_on: '2025-10-01', ends_on: '2026-07-31', is_current: false };
+  it('propose l’année suivante', () => {
+    expect(nextYear([], new Date(2026, 11, 24)).label).toBe('2026-2027');
+    expect(nextYear([], new Date(2026, 2, 1)).label).toBe('2025-2026');
+    expect(nextYear([year], new Date(2026, 11, 24))).toEqual({ label: '2026-2027', starts_on: '2026-10-01', ends_on: '2027-07-31' });
+  });
+  it('garde les effectifs d’une année passée', () => {
+    const m = (student_id: string, left_at: string | null) => ({ id: 1, group_id: 'g', student_id, joined_at: '', left_at });
+    const all = [m('reste', null), m('passé en 5e', '2026-10-02T08:00:00Z'), m('parti en mars', '2026-03-10T08:00:00Z')];
+    expect(isPastYear(year, '2026-12-24')).toBe(true);
+    expect(membersOf(all, 'g', year, true).map((x) => x.student_id)).toEqual(['reste', 'passé en 5e']);
+    expect(membersOf(all, 'g', year, false).map((x) => x.student_id)).toEqual(['reste']);
+  });
+});
+
+describe('tableau de bord', () => {
+  const today = '2026-12-24';
+  it('compte aujourd’hui dans la période', () => {
+    expect(readPeriod(new URLSearchParams(), today)).toEqual({ from: '2026-11-25', to: today, preset: '30' });
+    expect(readPeriod(new URLSearchParams('periode=7'), today).from).toBe('2026-12-18');
+  });
+  it('refuse les dates impossibles', () => {
+    expect(readPeriod(new URLSearchParams('du=2026-01-01&au=2026-02-01'), today)).toEqual({ from: '2026-01-01', to: '2026-02-01', preset: '' });
+    for (const q of ['du=2026-02-01&au=2026-01-01', 'du=2026-02-30&au=2026-03-01', 'du=2020-01-01&au=2026-01-01', 'du=2026-12-01&au=2027-01-01', 'periode=5'])
+      expect(readPeriod(new URLSearchParams(q), today).preset, q).toBe('30');
+  });
+  it('n’invente pas de pourcentage', () => {
+    expect(percent(0, 0)).toBeNull();
+    expect(percent(1, 3)).toBe('33 %');
+  });
+  it('gradue avec des nombres ronds', () => {
+    expect(ticks(0)).toEqual([0, 1]);
+    expect(ticks(3)).toEqual([0, 1, 2, 3]);
+    expect(ticks(87)).toEqual([0, 50, 100]);
+    expect(ticks(10)).toEqual([0, 5, 10]);
   });
 });

@@ -13,7 +13,8 @@ import { useAuth } from '../../auth/AuthProvider';
 import { availabilitySummary, type Availability } from '../../components/Availability';
 import { useAccountActions, type Account } from '../../components/crm/accountActions';
 import { StatusBadge } from '../../components/crm/StatusBadge';
-import { RejectModal, UserEditModal } from '../../components/crm/UserModals';
+import { ReasonModal, type MotivatedDecision } from '../../components/crm/ReasonModal';
+import { UserEditModal } from '../../components/crm/UserModals';
 import { Icon } from '../../components/Icon';
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorBox, PageHeader, Spinner, Tabs } from '../../components/ui';
 
@@ -41,7 +42,7 @@ export function People() {
   const f = readFilters(params);
   const key = JSON.stringify(f);
   const [q, setQ] = useState(f.q);
-  const [rejecting, setRejecting] = useState<(Account & PersonName) | null>(null);
+  const [asking, setAsking] = useState<{ user: Account & PersonName; decision: MotivatedDecision } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
 
   const { data: schools } = useLoad(async () => must(await supabase.from('schools').select('id, name').order('name')) as { id: string; name: string }[], []);
@@ -49,7 +50,7 @@ export function People() {
     const [list, applications] = await Promise.all([fetchPeople(f, isInstructorKind(f.kind) ? 'approved' : undefined), fetchApplications(f)]);
     return { list, applications };
   }, [key]);
-  const { review, setStatus, remove } = useAccountActions(reload);
+  const { busy, decide, remove } = useAccountActions(reload);
 
   // Changer un filtre ramène à la première page ; la frappe ne remplit pas l'historique du navigateur
   const set = (patch: Partial<PeopleFilters>, replace = true) => setParams(writeFilters({ ...f, page: 1, ...patch }), { replace });
@@ -74,7 +75,8 @@ export function People() {
 
   return (
     <>
-      <PageHeader title="Personnes" subtitle="Validez les inscriptions, gérez les comptes et protégez les données des élèves." />
+      <PageHeader title="Personnes" subtitle="Gérez les comptes et protégez les données des élèves."
+        actions={<Link to="/admin/inscriptions" className="btn btn-secondary"><Icon name="how_to_reg" /> Traiter les inscriptions</Link>} />
       <Tabs value={f.kind} onChange={(kind) => { setQ(''); setParams(writeFilters({ ...f, kind, q: '', status: '', class_id: '', school_id: '', page: 1 })); }}
         tabs={(Object.keys(PEOPLE_KINDS) as PeopleKind[]).map((id) => ({
           id, count: count(id).total, label: count(id).pending ? `${PEOPLE_KINDS[id]} · ${count(id).pending} à valider` : PEOPLE_KINDS[id],
@@ -115,12 +117,12 @@ export function People() {
                 <Card key={u.id}>
                   <div className="work-head">
                     <div>
-                      <h3><Link to={`/admin/personnes/${u.id}`}>{fullName(u)}</Link> {u.application_status === 'rejected' && <Badge tone="danger">Refusée</Badge>}</h3>
+                      <h3><Link to={`/admin/personnes/${u.id}`}>{fullName(u)}</Link> {u.application_status === 'rejected' ? <Badge tone="danger">Refusée</Badge> : u.review_state === 'to_check' && <Badge tone="warning">À vérifier</Badge>}</h3>
                       <span className="small muted">{INSTRUCTOR_TYPES[u.instructor_type ?? 'autre']} · candidature du {formatDate(u.created_at)}{phone ? ` · Tél. ${phone}` : ''}</span>
                     </div>
                     <div className="row">
-                      <Button onClick={() => void review(u, 'approved')}>✓ Valider</Button>
-                      {u.application_status !== 'rejected' && <Button variant="ghost" onClick={() => setRejecting(u)}>Refuser</Button>}
+                      <Button onClick={() => void decide(u, 'approved')}>✓ Valider</Button>
+                      {u.application_status !== 'rejected' && <Button variant="ghost" onClick={() => setAsking({ user: u, decision: 'rejected' })}>Refuser</Button>}
                     </div>
                   </div>
                   <dl className="dl">
@@ -162,17 +164,17 @@ export function People() {
                           : f.kind === 'staff' ? u.titles?.map((s) => `${STAFF_TITLES[s.title] ?? 'Responsable'} · ${s.school}`).join(' ; ')
                           : u.level ? LEVEL_LABEL[u.level] : ROLE_LABEL[u.role]}</td>
                         {learners && <td className="small">{u.school ?? '—'}</td>}
-                        <td><StatusBadge status={u.status} /></td>
+                        <td><StatusBadge status={u.status} review={u.review_state} /></td>
                         <td className="small">{formatDate(u.created_at)}</td>
                         <td className="row">
                           {instructors && <Link className="btn btn-ghost" to={`/admin/affectations?intervenant=${u.id}`}>Affecter</Link>}
-                          {u.role === 'student' && u.status === 'pending' && <Button onClick={() => void setStatus(u, 'active')}>✓ Valider</Button>}
+                          {u.role === 'student' && u.status === 'pending' && <Button onClick={() => void decide(u, 'approved')}>✓ Valider</Button>}
                           <Button variant="secondary" onClick={() => setEditing(u.id)}><Icon name="edit" /> Modifier</Button>
                           {!mine && <Link className="btn btn-ghost" to={`/messages?avec=${u.id}`} aria-label={`Écrire à ${fullName(u)}`} title="Écrire un message"><Icon name="chat" /></Link>}
                           {!mine && !locked && u.level !== 'super_admin' && <>
                             {u.status === 'suspended'
-                              ? <Button variant="secondary" onClick={() => void setStatus(u, 'active')}>Réactiver</Button>
-                              : <ConfirmButton variant="ghost" message={`Suspendre le compte de ${fullName(u)} ?`} onConfirm={() => void setStatus(u, 'suspended')}>Suspendre</ConfirmButton>}
+                              ? <Button variant="secondary" onClick={() => void decide(u, 'reactivated')}>Réactiver</Button>
+                              : <Button variant="ghost" onClick={() => setAsking({ user: u, decision: 'suspended' })}>Suspendre</Button>}
                             <ConfirmButton variant="ghost" message={`Supprimer DÉFINITIVEMENT ${fullName(u)} et toutes ses données ?`} onConfirm={() => void remove(u)}
                               aria-label={`Supprimer ${fullName(u)}`} title="Supprimer"><Icon name="delete" /></ConfirmButton>
                           </>}
@@ -194,7 +196,8 @@ export function People() {
         )}
       </div>
 
-      {rejecting && <RejectModal user={rejecting} onClose={() => setRejecting(null)} onConfirm={(r) => { void review(rejecting, 'rejected', r); setRejecting(null); }} />}
+      {asking && <ReasonModal decision={asking.decision} person={asking.user} busy={busy} onClose={() => setAsking(null)}
+        onConfirm={(r) => void decide(asking.user, asking.decision, r).then((ok) => { if (ok) setAsking(null); })} />}
       {editing && (
         <UserEditModal userId={editing} isSelf={editing === me?.id} canManageAdmins={canManageAdmins} onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); void reload(); }} />
