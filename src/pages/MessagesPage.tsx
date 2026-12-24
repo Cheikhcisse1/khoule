@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
-import { must, supabase } from '../lib/supabase';
+import { fetchAll, must, supabase } from '../lib/supabase';
+import { useKeepPlace } from '../lib/hooks';
 import { fullName, timeAgo } from '../lib/format';
 import { STAFF_TITLES } from '../lib/schools';
 import type { Message, Profile } from '../lib/types';
@@ -9,6 +10,16 @@ import { Avatar, Button, Empty, PageHeader, Spinner, useAction } from '../compon
 import { ReportButton } from '../components/Report';
 
 type Contact = Pick<Profile, 'id' | 'first_name' | 'last_name' | 'role'>;
+
+const RECENT = 1000;   // derniers messages, toutes conversations confondues
+const OLDER = 200;     // puis conversation par conversation, à la demande
+const LABELS = 300;    // people_labels() traite 300 personnes au maximum par appel
+
+/** Réunit deux listes de messages sans doublon, du plus ancien au plus récent. */
+function merge(a: Message[], b: Message[]): Message[] {
+  const all = new Map([...a, ...b].map((m) => [m.id, m]));
+  return [...all.values()].sort((x, y) => (x.created_at < y.created_at ? -1 : x.created_at > y.created_at ? 1 : 0));
+}
 
 export function MessagesPage() {
   const { profile } = useAuth();
@@ -21,6 +32,8 @@ export function MessagesPage() {
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
+  const [partial, setPartial] = useState(false);                       // des messages plus anciens existent
+  const [complete, setComplete] = useState<Record<string, boolean>>({}); // conversations lues jusqu'au début
   const [text, setText] = useState('');
   const { busy, run } = useAction();
   const bottom = useRef<HTMLDivElement>(null);
@@ -28,20 +41,24 @@ export function MessagesPage() {
   const load = useCallback(async () => {
     const [msgs, people] = await Promise.all([
       supabase.from('messages').select('*').is('course_id', null)
-        .or(`sender_id.eq.${uid},recipient_id.eq.${uid}`).order('created_at').limit(1000).then(must),
-      supabase.from('profiles').select('id, first_name, last_name, role').neq('id', uid).eq('status', 'active')
-        .order('last_name').limit(500).then(must),
+        .or(`sender_id.eq.${uid},recipient_id.eq.${uid}`).order('created_at', { ascending: false }).limit(RECENT).then(must),
+      // Un élève ne peut écrire qu'aux intervenants et à l'administration
+      fetchAll<Contact>((from, to) => {
+        const q = supabase.from('profiles').select('id, first_name, last_name, role').neq('id', uid).eq('status', 'active');
+        return (profile!.role === 'student' ? q.neq('role', 'student') : q).order('last_name').order('id').range(from, to);
+      }),
     ]);
-    setMessages(msgs as Message[]);
-    const list = people as Contact[];
-    // Un élève ne peut écrire qu'aux intervenants et à l'administration
-    setContacts(profile!.role === 'student' ? list.filter((p) => p.role !== 'student') : list);
+    setMessages((m) => merge(m, msgs as Message[]));
+    setPartial(msgs.length >= RECENT);
+    const list = people;
+    setContacts(list);
     setLoading(false);
     // Fonction des responsables d'établissement et « Étudiant » pour le supérieur (au lieu de « Intervenant » / « Élève »)
-    const { data: extra } = await supabase.rpc('people_labels', { p_ids: list.map((p) => p.id) });
+    const groups = Array.from({ length: Math.ceil(list.length / LABELS) }, (_, i) => list.slice(i * LABELS, (i + 1) * LABELS).map((p) => p.id));
+    const extra = (await Promise.all(groups.map((p_ids) => supabase.rpc('people_labels', { p_ids })))).flatMap((r) => r.data ?? []);
     const map: Record<string, string> = {};
     for (const p of list) map[p.id] = p.role === 'admin' ? 'Administrateur' : p.role === 'student' ? 'Élève' : 'Intervenant';
-    for (const x of (extra ?? []) as { id: string; staff_title: string | null; school_name: string | null; higher_student: boolean }[]) {
+    for (const x of extra as { id: string; staff_title: string | null; school_name: string | null; higher_student: boolean }[]) {
       if (x.staff_title) map[x.id] = `${STAFF_TITLES[x.staff_title] ?? 'Responsable'}${x.school_name ? ` · ${x.school_name}` : ''}`;
       else if (x.higher_student) map[x.id] = 'Étudiant';
     }
@@ -52,7 +69,7 @@ export function MessagesPage() {
     void load();
     const ch = supabase.channel(`dm-${uid}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `recipient_id=eq.${uid}` },
-        (p) => setMessages((m) => [...m, p.new as Message]))
+        (p) => setMessages((m) => merge(m, [p.new as Message])))
       .subscribe();
     return () => { void supabase.removeChannel(ch); };
   }, [uid, load]);
@@ -71,6 +88,23 @@ export function MessagesPage() {
   const thread = messages.filter((m) => (m.sender_id === partnerId && m.recipient_id === uid) || (m.sender_id === uid && m.recipient_id === partnerId));
   const partner = contacts.find((c) => c.id === partnerId);
 
+  // Messages de cette conversation antérieurs à ceux déjà affichés
+  const loadOlder = useCallback(async (other: string, before?: string) => {
+    let q = supabase.from('messages').select('*').is('course_id', null).in('sender_id', [uid, other]).in('recipient_id', [uid, other]);
+    if (before) q = q.lte('created_at', before);
+    const rows = must(await q.order('created_at', { ascending: false }).limit(OLDER)) as Message[];
+    setMessages((m) => merge(m, rows));
+    if (rows.length < OLDER) setComplete((c) => ({ ...c, [other]: true }));
+  }, [uid]);
+  const hasOlder = Boolean(partnerId && partial && !complete[partnerId]);
+
+  // Conversation ancienne, absente des derniers messages : on la charge à l'ouverture
+  const missing = hasOlder && !thread.length;
+  useEffect(() => {
+    if (missing && partnerId) void run(() => loadOlder(partnerId));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missing, partnerId, loadOlder]);
+
   // Marque comme lus les messages reçus de l'interlocuteur ouvert
   useEffect(() => {
     if (!partnerId) return;
@@ -81,14 +115,17 @@ export function MessagesPage() {
     void supabase.from('messages').update({ read_at: now }).in('id', unread.map((u) => u.id));
   }, [partnerId, messages, uid]);
 
-  useEffect(() => { bottom.current?.scrollIntoView({ block: 'nearest' }); }, [thread.length, partnerId]);
+  // Suit le dernier message ; charger les anciens ne fait pas redescendre
+  const box = useKeepPlace(thread[0]?.id, partnerId);
+  const lastId = thread[thread.length - 1]?.id;
+  useEffect(() => { bottom.current?.scrollIntoView({ block: 'nearest' }); }, [lastId, partnerId]);
 
   const send = (e: FormEvent) => {
     e.preventDefault();
     if (!text.trim() || !partnerId) return;
     void run(async () => {
       const m = must(await supabase.from('messages').insert({ sender_id: uid, recipient_id: partnerId, body: text.trim() }).select().single()) as Message;
-      setMessages((ms) => [...ms, m]);
+      setMessages((ms) => merge(ms, [m]));
       setText('');
     });
   };
@@ -140,8 +177,11 @@ export function MessagesPage() {
                 <Avatar person={partner} size={34} />
                 <div><strong>{fullName(partner)}</strong><br /><small className="muted">{partner ? labels[partner.id] : ''}</small></div>
               </header>
-              <div className="chat-scroll">
-                {thread.length === 0 && <Empty icon="chat" title="Démarrez la conversation" />}
+              <div className="chat-scroll" ref={box}>
+                {thread.length === 0 && (hasOlder && busy ? <Spinner /> : !hasOlder && <Empty icon="chat" title="Démarrez la conversation" />)}
+                {hasOlder && (thread.length > 0 || !busy) && (
+                  <Button variant="ghost" loading={busy} onClick={() => void run(() => loadOlder(partnerId, thread[0]?.created_at))}>Messages plus anciens</Button>
+                )}
                 {thread.map((m) => (
                   <div key={m.id} className={`bubble-row ${m.sender_id === uid ? 'mine' : ''}`}>
                     <div className="bubble">

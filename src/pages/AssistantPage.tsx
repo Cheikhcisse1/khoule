@@ -27,6 +27,8 @@ function Sources({ list }: { list: AiSource[] }) {
   );
 }
 
+const HISTORY = 200;   // derniers messages affichés à l'ouverture d'une conversation
+
 const SUGGESTIONS: Record<AiMode, string[]> = {
   tutor: [
     'Je ne comprends pas la consigne, peux-tu me l’expliquer ?',
@@ -81,7 +83,8 @@ export function AssistantPage() {
       courseLink = c ? `/cours/${c.id}` : null;
     }
     const hist = must(await supabase.from('ai_messages').select('id,role,content,sources')
-      .eq('user_id', uid).eq('mode', mode).eq('thread', thread).order('id').limit(60)) as Line[];
+      .eq('user_id', uid).eq('mode', mode).eq('thread', thread).order('id', { ascending: false }).limit(HISTORY)) as Line[];
+    hist.reverse();   // les derniers échanges, dans l'ordre de lecture
     return { title, instructorId, courseLink, hist, thread, docState };
   }, [uid, mode, courseId, assignmentId, doc]);
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { must, supabase } from '../../lib/supabase';
+import { fetchAll, must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../lib/icons';
@@ -16,7 +16,15 @@ interface Stats {
   weekly_activity: { week: string; submissions: number; enrollments: number }[];
 }
 
-// Tables exportées dans la sauvegarde (l'administrateur les lit toutes grâce à la RLS)
+// Tables exportées dans la sauvegarde (l'administrateur les lit toutes grâce à la RLS), avec leur clé
+// lorsqu'elle n'est pas « id » : la lecture se fait page par page, dans un ordre stable.
+const BACKUP_KEYS: Record<string, string> = {
+  students: 'profile_id', instructors: 'profile_id', instructor_contacts: 'profile_id',
+  class_subjects: 'class_id,subject_id', lesson_progress: 'student_id,lesson_id', quiz_answer_keys: 'question_id',
+  instructor_subjects: 'instructor_id,subject_id', instructor_classes: 'instructor_id,class_id',
+  school_staff: 'school_id,user_id', school_teachers: 'school_id,user_id', attendance_marks: 'sheet_id,student_id',
+  video_courses: 'video_id,course_id', video_path_items: 'path_id,video_id',
+};
 const BACKUP_TABLES = [
   'profiles', 'students', 'instructors', 'instructor_contacts', 'instructor_availabilities', 'classes', 'subjects',
   'class_subjects', 'teaching_assignments', 'courses', 'schedules', 'course_sessions', 'enrollments', 'lessons',
@@ -24,21 +32,27 @@ const BACKUP_TABLES = [
   'questions', 'answers', 'messages', 'announcements', 'library_documents',
   'quizzes', 'quiz_questions', 'quiz_answer_keys', 'quiz_attempts', 'content_reports',
   'videos', 'video_categories', 'video_courses', 'video_resources', 'video_paths', 'video_path_items',
+  'instructor_subjects', 'instructor_classes', 'schools', 'school_staff', 'school_teachers', 'school_programs',
+  'attendance_sheets', 'attendance_marks', 'student_followups',
 ];
+// Écrit dans le fichier, pour que personne ne le croie complet au moment de restaurer
+const BACKUP_EXCLUDED = {
+  'comptes de connexion et mots de passe': 'non lisibles depuis l’application',
+  'fichiers déposés (copies, supports, vidéos)': 'à télécharger depuis le stockage Supabase',
+  'favoris, notifications, historique des vidéos': 'privés, visibles de leur seul propriétaire',
+  'conversations avec l’assistant': 'effacées après 90 jours : une copie les conserverait plus longtemps',
+  'liste des rôles, index de l’assistant, cache YouTube, compteurs': 'recréés par la plateforme',
+};
 
-/** Télécharge toutes les données de la plateforme dans un fichier JSON daté. */
+/** Télécharge les données de la plateforme dans un fichier JSON daté (voir BACKUP_EXCLUDED pour le reste). */
 async function downloadBackup() {
   const backup: Record<string, unknown[]> = {};
   for (const table of BACKUP_TABLES) {
-    const rows: unknown[] = [];
-    for (let from = 0; ; from += 1000) {
-      const page = must(await supabase.from(table).select('*').range(from, from + 999)) as unknown[];
-      rows.push(...page);
-      if (page.length < 1000) break;
-    }
-    backup[table] = rows;
+    const keys = (BACKUP_KEYS[table] ?? 'id').split(',');
+    backup[table] = await fetchAll((from, to) =>
+      keys.reduce((q, k) => q.order(k), supabase.from(table).select('*')).range(from, to));
   }
-  const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), tables: backup }, null, 1)],
+  const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), non_inclus: BACKUP_EXCLUDED, tables: backup }, null, 1)],
     { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -99,7 +113,7 @@ export function AdminDashboard() {
     <>
       <PageHeader title="Tableau de bord" subtitle="Vue d’ensemble de la plateforme Khoulé Éducation."
         actions={<Button variant="secondary" loading={busy} onClick={() => void run(downloadBackup,
-          'Sauvegarde téléchargée. Conservez ce fichier en lieu sûr : il contient des données personnelles.')}>
+          'Sauvegarde téléchargée, sans les fichiers déposés ni les mots de passe. Conservez-la en lieu sûr : elle contient des données personnelles.')}>
           <Icon name="download" /> Télécharger une sauvegarde</Button>} />
       {data.pending_students > 0 && (
         <div className="alert alert-info">
@@ -129,7 +143,7 @@ export function AdminDashboard() {
         <StatCard icon="group" label="Élèves actifs" value={data.students} />
         <StatCard icon="co_present" label="Intervenants" value={data.instructors} tone="blue" hint={`${data.pending_instructors} en attente`} />
         <StatCard icon="menu_book" label="Cours publiés" value={data.courses_published} tone="gold" hint={`${data.courses_draft} brouillon(s)`} />
-        <StatCard icon="how_to_reg" label="Inscriptions" value={data.enrollments} tone="clay" />
+        <StatCard icon="how_to_reg" label="Inscriptions aux cours" value={data.enrollments} tone="clay" />
         <StatCard icon="calendar_month" label="Séances à venir" value={data.upcoming_sessions} />
         <StatCard icon="assignment" label="Devoirs rendus (30 j)" value={data.submissions_30d} tone="blue" />
         <StatCard icon="task_alt" label="Copies à corriger" value={data.pending_corrections} tone="gold" />
@@ -168,18 +182,18 @@ export function AdminDashboard() {
         <Card title="Cours publiés par matière"><BarList items={data.courses_by_subject} /></Card>
         <AssistantIndexCard />
         <Card title="Activité des 8 dernières semaines" className="span-2">
-          <div className="weekchart" role="img" aria-label="Devoirs rendus et inscriptions par semaine">
+          <div className="weekchart" role="img" aria-label="Devoirs rendus et inscriptions aux cours, par semaine">
             {data.weekly_activity.map((w) => (
               <div key={w.week} className="weekchart-col">
                 <div className="weekchart-bars">
                   <span className="wb wb-a" style={{ height: `${(w.submissions / maxWeek) * 100}%` }} title={`${w.submissions} devoirs`} />
-                  <span className="wb wb-b" style={{ height: `${(w.enrollments / maxWeek) * 100}%` }} title={`${w.enrollments} inscriptions`} />
+                  <span className="wb wb-b" style={{ height: `${(w.enrollments / maxWeek) * 100}%` }} title={`${w.enrollments} inscriptions aux cours`} />
                 </div>
                 <span className="small muted">{w.week}</span>
               </div>
             ))}
           </div>
-          <div className="legend"><span><i className="wb-a" /> Devoirs rendus</span><span><i className="wb-b" /> Inscriptions</span></div>
+          <div className="legend"><span><i className="wb-a" /> Devoirs rendus</span><span><i className="wb-b" /> Inscriptions aux cours</span></div>
         </Card>
       </div>
     </>
