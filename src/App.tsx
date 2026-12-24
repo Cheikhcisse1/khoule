@@ -24,6 +24,8 @@ const StudentAssignments = lazy(() => import('./pages/student/StudentAssignments
 const StudentGrades = lazy(() => import('./pages/student/StudentGrades').then((m) => ({ default: m.StudentGrades })));
 const InstructorDashboard = lazy(() => import('./pages/instructor/InstructorDashboard').then((m) => ({ default: m.InstructorDashboard })));
 const InstructorCourses = lazy(() => import('./pages/instructor/InstructorCourses').then((m) => ({ default: m.InstructorCourses })));
+const Followup = lazy(() => import('./pages/instructor/Followup').then((m) => ({ default: m.Followup })));
+const Pedagogy = lazy(() => import('./pages/admin/Pedagogy').then((m) => ({ default: m.Pedagogy })));
 const Corrections = lazy(() => import('./pages/instructor/Corrections').then((m) => ({ default: m.Corrections })));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
 const Enrollments = lazy(() => import('./pages/admin/Enrollments').then((m) => ({ default: m.Enrollments })));
@@ -113,12 +115,15 @@ export default function App() {
         <Route path="/intervenant/appel" element={<RequireRole roles={['instructor']}><InstructorRoll /></RequireRole>} />
         <Route path="/intervenant/planning" element={<RequireRole roles={['instructor']}><InstructorPlanning /></RequireRole>} />
         <Route path="/intervenant/corrections" element={<RequireRole roles={['instructor', 'admin']}><Corrections /></RequireRole>} />
+        <Route path="/intervenant/suivi" element={<RequireRole roles={['instructor']}><Followup /></RequireRole>} />
 
         {/* Administration */}
         <Route path="/admin" element={<RequireRole roles={['admin']}><AdminDashboard /></RequireRole>} />
         <Route path="/admin/inscriptions" element={<RequireRole roles={['admin']}><Enrollments /></RequireRole>} />
         <Route path="/admin/personnes" element={<RequireRole roles={['admin']}><People /></RequireRole>} />
         <Route path="/admin/personnes/:id" element={<RequireRole roles={['admin']}><PersonPage /></RequireRole>} />
+        {/* Aussi pour le responsable pédagogique : la page vérifie ce titre, et la base ne lui donne que des totaux */}
+        <Route path="/admin/suivi" element={<RequireRole roles={['admin', 'instructor']}><Pedagogy /></RequireRole>} />
         <Route path="/admin/journal" element={<RequireRole roles={['admin']}><AuditLog /></RequireRole>} />
         {/* Ancienne adresse, encore citée par les notifications */}
         <Route path="/admin/utilisateurs" element={<Navigate to="/admin/inscriptions" replace />} />

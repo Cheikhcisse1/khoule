@@ -1,6 +1,6 @@
 # Schéma de base du CRM
 
-> **Statut : validé le 24 décembre 2026.** Migrations 30 à 32 en ligne. Migrations 33 et 34 écrites et testées en local, pas encore appliquées à la base en ligne.
+> **Statut : validé le 24 décembre 2026.** Migrations 30 à 34 en ligne. Migration 35 écrite et testée en local, pas encore appliquée à la base en ligne.
 > Les suivantes restent à écrire.
 > Principes, rôles et lots : [ARCHITECTURE_CRM.md](ARCHITECTURE_CRM.md).
 
@@ -152,10 +152,14 @@ Pas de table. Fonctions calculées à partir des données existantes :
 |---|---|
 | `student_subject_progress(élève)` | l'élève, l'administration, son établissement ; un enseignant pour ses cours seulement |
 | `course_difficulties(cours)` | qui gère le cours |
-| `teaching_activity(début, fin)` | l'enseignant pour lui-même, l'administration |
+| `students_to_support(périmètre, établissement, niveau, matière, page)` | l'enseignant pour ses cours, l'équipe d'un établissement pour ses élèves, l'administration |
+| `results_overview(établissement)` | administration ; équipe d'un établissement pour le sien ; responsable pédagogique, petits groupes masqués |
+| `teaching_activity(début, fin, enseignant)` | l'enseignant pour lui-même, l'administration |
 | `content_ranking(début, fin)` | administration, responsable pédagogique ; totaux |
 
 Une difficulté n'est pas stockée sur l'élève : elle est recalculée, et disparaît quand les résultats remontent.
+La règle est écrite à un seul endroit, `difficulty_rule()`. Les fonctions de calcul internes ne sont pas appelables depuis l'application.
+La date de remise d'un devoir est fixée par la base ; l'élève ne peut pas la choisir.
 
 ## 8. Migration 36 — parents (lot 5)
 
@@ -246,6 +250,11 @@ where u.email = '<adresse>' and p.role = 'admin';
 1. Appliquer les migrations 33 puis 34. L'ancien site continue de fonctionner.
 2. Publier le site.
 3. Ouvrir l'année scolaire dans Administration, Établissements.
+
+### Lot 4 : ordre à suivre
+
+1. Appliquer la migration 35. L'ancien site continue de fonctionner.
+2. Publier le site.
 
 Téléphone perdu : le propriétaire du projet retire la vérification du compte dans Supabase (Authentication, Users), puis l'administrateur l'active de nouveau.
 

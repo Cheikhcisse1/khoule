@@ -5,6 +5,7 @@ import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { fetchUpcomingSessions } from '../../lib/queries';
 import { COURSE_STATUS } from '../../lib/format';
+import { NO_FILTER, fetchSupport } from '../../lib/progress';
 import { Icon } from '../../components/Icon';
 import { Badge, Card, Empty, ErrorBox, PageHeader, Spinner, StatCard } from '../../components/ui';
 import { SessionItem } from '../../components/CourseBits';
@@ -23,13 +24,15 @@ export function InstructorDashboard() {
   const { data, error, loading, reload } = useLoad(async () => {
     const stats = must(await supabase.rpc('instructor_course_stats')) as CourseStat[];
     const mine = stats.map((s) => s.course_id);
-    const [sessions, assignments, availabilities, live] = await Promise.all([
+    const [sessions, assignments, availabilities, live, support] = await Promise.all([
       fetchUpcomingSessions(mine, 5),
       supabase.from('teaching_assignments').select('class:classes(code), subject:subjects(name)').eq('instructor_id', uid).then(must),
       fetchAvailabilities(uid),
       fetchMyLiveSessions(uid),
+      // Le reste du tableau de bord s'affiche même si ce calcul échoue
+      mine.length ? fetchSupport('teaching', NO_FILTER).then((s) => s.students, () => 0) : 0,
     ]);
-    return { stats, sessions, availabilities, live,
+    return { stats, sessions, availabilities, live, support,
       assignments: assignments as unknown as { class: { code: string }; subject: { name: string } }[] };
   }, [uid]);
 
@@ -53,6 +56,13 @@ export function InstructorDashboard() {
         <div className="alert alert-info">
           <span><strong>Pour commencer :</strong> déposez vos annales et fiches dans <Link to="/documents">Documents & annales</Link>,
             ou créez un cours pour publier leçons, supports, exercices et séances.</span>
+        </div>
+      )}
+
+      {data.support > 0 && (
+        <div className="alert alert-info">
+          <span><Icon name="insights" /> <strong>{data.support}</strong> {data.support > 1 ? 'élèves auraient' : 'élève aurait'} besoin d’un accompagnement dans vos cours.</span>
+          <Link to="/intervenant/suivi" className="btn btn-primary">Voir le suivi</Link>
         </div>
       )}
 

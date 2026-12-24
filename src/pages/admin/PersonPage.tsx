@@ -4,6 +4,7 @@ import { useLoad, useRefData } from '../../lib/hooks';
 import { COURSE_STATUS, INSTRUCTOR_TYPES, formatDate, fullName } from '../../lib/format';
 import { STAFF_TITLES, SCHOOL_STATUS, roleLabel } from '../../lib/schools';
 import { LEVEL_LABEL, fetchPerson, usePlatformRights, type PersonSheet } from '../../lib/crm';
+import { readPeriod } from '../../lib/dashboard';
 import { useAuth } from '../../auth/AuthProvider';
 import { AvailabilityList } from '../../components/Availability';
 import { useAccountActions } from '../../components/crm/accountActions';
@@ -11,6 +12,9 @@ import { JournalList } from '../../components/crm/JournalList';
 import { StatusBadge } from '../../components/crm/StatusBadge';
 import { ReasonModal, type MotivatedDecision } from '../../components/crm/ReasonModal';
 import { ReviewHistory } from '../../components/crm/ReviewHistory';
+import { PeriodFilter } from '../../components/crm/PeriodFilter';
+import { SubjectProgress } from '../../components/crm/SubjectProgress';
+import { TeachingActivity } from '../../components/crm/TeachingActivity';
 import { UserEditModal } from '../../components/crm/UserModals';
 import { Icon } from '../../components/Icon';
 import { Avatar, Badge, Button, Card, ConfirmButton, Empty, ErrorBox, PageHeader, Progress, Spinner, StatCard, Tabs, type TabItem } from '../../components/ui';
@@ -175,18 +179,7 @@ function Sheet({ data, isSelf, meId, reload, className, higher }:
             ) : <Empty icon="menu_book" title="Aucun cours" />}
           </Card>
         )}
-        {tab === 'activite' && data.activity && (
-          <>
-            <div className="stats">
-              <StatCard icon="menu_book" label="Cours publiés" value={data.courses?.filter((c) => c.status === 'published').length ?? 0} />
-              <StatCard icon="event_available" label="Séances tenues" value={data.activity.sessions_done} tone="blue" />
-              <StatCard icon="task_alt" label="Copies corrigées" value={data.activity.corrected} tone="gold" hint={`${data.activity.to_correct} à corriger`} />
-              <StatCard icon="schedule" label="Délai moyen de correction" tone="clay"
-                value={data.activity.correction_days == null ? '—' : `${num(data.activity.correction_days)} j`} />
-            </div>
-            <p className="small muted">Séances passées et non annulées. Ces chiffres servent à accompagner l’enseignant, pas à le classer.</p>
-          </>
-        )}
+        {tab === 'activite' && data.activity && <TeacherActivity data={data} />}
         {tab === 'historique' && (
           <>
           <Card title="Décisions sur le compte"><ReviewHistory userId={p.id} version={`${p.status}-${p.review_state}-${inst?.application_status}-${student?.school_status}`} /></Card>
@@ -258,6 +251,7 @@ function Grades({ rows }: { rows: NonNullable<PersonSheet['grades']> }) {
 function Progression({ data }: { data: PersonSheet }) {
   return (
     <>
+      <Card title="Par matière"><SubjectProgress studentId={data.profile.id} /></Card>
       <Card title="Cours suivis">
         {data.courses?.length ? (
           <div className="table-wrap"><table className="table">
@@ -278,6 +272,29 @@ function Progression({ data }: { data: PersonSheet }) {
           ))}</ul>
         ) : <Empty icon="quiz" title="Aucun quiz fait" />}
       </Card>
+    </>
+  );
+}
+
+/** Activité d'un enseignant : depuis le début, puis sur une période au choix. */
+function TeacherActivity({ data }: { data: PersonSheet }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const period = readPeriod(new URLSearchParams(chosen), today);
+  const a = data.activity!;
+  return (
+    <>
+      <h2 className="section-title">Sur une période</h2>
+      <PeriodFilter key={`${period.from}${period.to}`} period={period} today={today} onChange={setChosen} />
+      <TeachingActivity period={period} instructorId={data.profile.id} />
+      <h2 className="section-title">Depuis le début</h2>
+      <div className="stats">
+        <StatCard icon="menu_book" label="Cours publiés" value={data.courses?.filter((c) => c.status === 'published').length ?? 0} />
+        <StatCard icon="event_available" label="Séances tenues" value={a.sessions_done} tone="blue" />
+        <StatCard icon="task_alt" label="Copies corrigées" value={a.corrected} tone="gold" hint={`${a.to_correct} à corriger`} />
+        <StatCard icon="schedule" label="Délai moyen de correction" tone="clay" value={a.correction_days == null ? '—' : `${num(a.correction_days)} j`} />
+      </div>
+      <p className="small muted">Séances passées et non annulées. Ces chiffres servent à accompagner l’enseignant, pas à le classer.</p>
     </>
   );
 }

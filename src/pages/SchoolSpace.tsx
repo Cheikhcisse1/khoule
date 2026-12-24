@@ -7,6 +7,9 @@ import { fullName } from '../lib/format';
 import { KIND_CYCLES, SCHOOL_KINDS, STAFF_TITLES, covers, isHigher, useMySchools } from '../lib/schools';
 import type { Course, SchoolProgram, SchoolStaff } from '../lib/types';
 import { ReportCardsButton } from '../components/ReportCards';
+import { ResultsTable } from '../components/crm/ResultsTable';
+import { SupportList } from '../components/crm/SupportList';
+import { NO_FILTER } from '../lib/progress';
 import { JournalList } from '../components/crm/JournalList';
 import { Button, Card, Empty, ErrorBox, PageHeader, Spinner, StatCard, Tabs, type TabItem } from '../components/ui';
 import { AdminPanel } from './school/AdminPanel';
@@ -21,7 +24,7 @@ import { StudentsPanel } from './school/StudentsPanel';
 import { TeamPanel } from './school/TeamPanel';
 import type { SchoolStudent } from './school/shared';
 
-type Tab = 'dash' | 'students' | 'classes' | 'programs' | 'courses' | 'planning' | 'roll' | 'grades' | 'admin' | 'news' | 'team' | 'journal';
+type Tab = 'dash' | 'students' | 'classes' | 'programs' | 'courses' | 'planning' | 'roll' | 'grades' | 'progress' | 'admin' | 'news' | 'team' | 'journal';
 interface GradeRow { student_id: string; score: number; max_score: number; course: { title: string; subject: { name: string } | null } | null; assignment: { exercise: { title: string } | null } | null }
 
 /**
@@ -62,6 +65,7 @@ export function SchoolSpace() {
     { id: 'planning', icon: 'event_note', label: 'Planning' },
     { id: 'roll', icon: 'how_to_reg', label: 'Appel' },
     { id: 'grades', icon: 'insights', label: 'Notes' },
+    { id: 'progress', icon: 'star', label: 'Suivi' },
     { id: 'admin', icon: 'folder_open', label: 'Administratif' },
     { id: 'news', icon: 'campaign', label: 'Annonces' },
     ...(director ? [{ id: 'team', icon: 'badge', label: 'Équipe' }, { id: 'journal', icon: 'fact_check', label: 'Journal' }] satisfies TabItem<Tab>[] : []),
@@ -89,6 +93,7 @@ export function SchoolSpace() {
 function SchoolPanels({ st, tab, setTab, uid }: { st: SchoolStaff; tab: Tab; setTab: (t: Tab) => void; uid: string }) {
   const { data: ref } = useRefData();
   const [follow, setFollow] = useState<SchoolStudent | null>(null);
+  const [support, setSupport] = useState({ ...NO_FILTER, school_id: st.school_id });
   const { data, error, loading, reload } = useLoad(async () => {
     const [students, courses, programs] = await Promise.all([
       supabase.from('students')
@@ -211,6 +216,19 @@ function SchoolPanels({ st, tab, setTab, uid }: { st: SchoolStaff; tab: Tab; set
         ) : <Empty icon="insights" title="Aucun élève validé" />}
         <p className="small muted">Notes de tous les cours suivis par vos élèves (cours de l’école et cours communautaires).</p>
       </Card>
+    );
+  }
+
+  if (tab === 'progress') {
+    return (
+      <>
+        <SupportList scope="school" value={support} onChange={setSupport} classIds={myClasses.map((c) => c.id)} action={(r) => {
+          const s = approved.find((x) => x.profile_id === r.student_id);
+          return s && <Button variant="secondary" onClick={() => setFollow(s)}>Suivi</Button>;
+        }} />
+        <ResultsTable schoolId={st.school_id} onOpen={(c, s) => { setSupport({ ...support, class_id: String(c), subject_id: String(s), page: 1 }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
+        {followModal}
+      </>
     );
   }
 

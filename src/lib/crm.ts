@@ -125,6 +125,12 @@ export function usePlatformRights(uid: string | undefined) {
   return { isSuper, supers, canManageAdmins: data !== null && (isSuper || supers.length === 0) };
 }
 
+/** Responsable pédagogique ? Nul tant qu'on ne sait pas. */
+export function useIsLead(uid: string | undefined): boolean | null {
+  const { data } = useLoad(async () => (uid ? must(await supabase.from('platform_staff').select('level').eq('user_id', uid)) as { level: PlatformLevel }[] : []), [uid]);
+  return data && data.some((r) => r.level === 'pedagogical_lead');
+}
+
 // ---------------------------------------------------------------------------
 // Journal
 // ---------------------------------------------------------------------------
