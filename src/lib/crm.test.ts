@@ -4,6 +4,10 @@ import { JOURNAL_GROUPS, PEOPLE_KINDS, describeEntry, readFilters, writeFilters 
 import { describeReview, missingText, readEnrollmentFilters, statusLabel, writeEnrollmentFilters } from './enrollments';
 import { isPastYear, membersOf, nextYear } from './classes';
 import { percent, readPeriod, ticks } from './dashboard';
+import parents from '../../supabase/migrations/20261225000036_parents.sql?raw';
+import automatisations from '../../supabase/migrations/20261225000037_automatisations_ia.sql?raw';
+import { RULES, RULE_KEYS, groupDays } from './automations';
+import { cleanCode, isCode, redeemMessage } from './family';
 import migration from '../../supabase/migrations/20261224000030_roles_journal.sql?raw';
 
 const entry = (action: string, details: Record<string, unknown> = {}, course: string | null = null) => describeEntry({ action, details, course });
@@ -21,14 +25,14 @@ describe('filtres de la liste dans l’adresse', () => {
     expect(f).toMatchObject({ kind: 'eleves', status: '', sort: 'recent', page: 1, class_id: '' });
     expect(readFilters(new URLSearchParams('type=toString')).kind).toBe('eleves');
   });
-  it('propose les six catégories de l’ancienne page', () => {
-    expect(Object.keys(PEOPLE_KINDS)).toHaveLength(6);
+  it('propose les six catégories de l’ancienne page, et les parents', () => {
+    expect(Object.keys(PEOPLE_KINDS)).toHaveLength(7);
   });
 });
 
 describe('journal', () => {
   // Toute opération que la base sait écrire a une phrase et une catégorie : sinon l'écran afficherait un code
-  const actions = [...new Set([...migration.matchAll(/'((?:role|status|account|platform|staff|guardian|grade|course|person|backup)\.[a-z_]+)'/g)].map((m) => m[1])), 'person.open',
+  const actions = [...new Set([...(migration + parents + automatisations).matchAll(/'((?:parent|automation|role|status|account|platform|staff|guardian|grade|course|person|backup)\.[a-z_]+)'/g)].map((m) => m[1])), 'person.open',
     // Écrites par le déclencheur audit_review, qui assemble le nom
     'review.to_check', 'review.rejected', 'review.approved'];
   it('connaît toutes les opérations écrites par la base', () => {
@@ -120,5 +124,37 @@ describe('suivi pédagogique', () => {
     expect(trend({ works: 9, average: 12, recent: 10.5, last_notes: five })).toBe('down');
     expect(trend({ works: 9, average: 12, recent: 11.5, last_notes: five })).toBeNull();
     expect(trend({ works: 0, average: null, recent: null, last_notes: [] })).toBeNull();
+  });
+});
+
+describe('parents', () => {
+  it('accepte un code recopié à la main', () => {
+    expect(cleanCode(' abcde-fghjk ')).toBe('ABCDEFGHJK');
+    expect(isCode('abcde fghjk')).toBe(true);
+    expect(isCode('ABCDE')).toBe(false);
+  });
+  it('explique chaque réponse', () => {
+    expect(redeemMessage({ ok: true, status: 'awaiting_student' })).toMatch(/étudiant doit l’accepter/);
+    expect(redeemMessage({ ok: false, reason: 'too_many' })).toMatch(/une heure/);
+    expect(redeemMessage({ ok: false, reason: 'invalid' })).toMatch(/7 jours/);
+  });
+});
+
+describe('automatisations', () => {
+  it('affiche exactement les règles de la base', () => {
+    const inBase = automatisations.slice(automatisations.indexOf('insert into public.automation_rules')).split(';')[0].match(/\('([a-z_]+)'/g)!.map((m) => m.slice(2, -1));
+    expect([...RULE_KEYS].sort()).toEqual(inBase.sort());
+  });
+  it('propose des réglages possibles', () => {
+    for (const f of RULE_KEYS.flatMap((k) => RULES[k].fields)) expect(f.min, f.label).toBeLessThan(f.max);
+  });
+  it('regroupe les jours sans en perdre', () => {
+    const days = (n: number) => Array.from({ length: n }, (_, i) => ({ start: new Date(Date.UTC(2026, 8, 1 + i)).toISOString().slice(0, 10), student: 1, staff: null }));
+    expect(groupDays(days(7)).points).toHaveLength(7);
+    const weeks = groupDays(days(90));
+    expect(weeks.step).toBe('week');
+    expect(weeks.points[0].start).toBe('2026-08-31');   // le lundi de cette semaine
+    expect(weeks.points.reduce((a, p) => a + p.value, 0)).toBe(90);
+    expect(groupDays(days(365)).points.map((p) => p.start).slice(0, 2)).toEqual(['2026-09-01', '2026-10-01']);
   });
 });

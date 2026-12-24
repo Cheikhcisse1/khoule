@@ -117,5 +117,6 @@ export function homeFor(profile: Profile | null): string {
   if (profile.status === 'suspended') return '/compte-suspendu';
   if (profile.role === 'admin') return '/admin';
   if (profile.role === 'instructor') return profile.status === 'active' ? '/intervenant' : '/candidature';
+  if (profile.role === 'parent') return profile.status === 'active' ? '/parent' : '/compte-suspendu';
   return profile.status === 'active' ? '/eleve' : '/en-attente';
 }

@@ -35,6 +35,9 @@ export interface Ranked { id: string; title: string; class: string; subject?: st
 export interface Ranking { courses: Ranked[]; lessons: Ranked[]; videos: Ranked[] }
 
 export const fetchSubjects = async (student: string) => must(await supabase.rpc('student_subject_progress', { p_student: student })) as SubjectRow[];
+export interface SupportContent { kind: 'quiz' | 'video' | 'document'; id: string; title: string; detail: string | null }
+export const fetchContents = async (student: string, subject: number) =>
+  must(await supabase.rpc('support_contents', { p_student: student, p_subject: subject })) as SupportContent[];
 export const fetchCourseMarks = async (course: string) => must(await supabase.rpc('course_difficulties', { p_course: course })) as CourseMark[];
 export const fetchOverview = async (school?: string) => must(await supabase.rpc('results_overview', { p_school: school ?? null })) as Overview;
 export const fetchActivity = async (p: Period, instructor?: string) =>

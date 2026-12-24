@@ -59,6 +59,7 @@ export function Landing() {
             <Link to="/inscription?profil=etudiant" className="btn btn-primary btn-lg">Je suis étudiant</Link>
             <Link to="/inscription?profil=intervenant" className="btn btn-ghost btn-lg">Je veux enseigner</Link>
           </div>
+          <p className="small">Parent d’élève ? <Link to="/inscription?profil=parent">Créez votre compte parent</Link> pour suivre sa scolarité.</p>
         </div>
         <ul className="hero-card" aria-label="Ce que l’on trouve sur la plateforme">
           {FEATURES.map((f) => (

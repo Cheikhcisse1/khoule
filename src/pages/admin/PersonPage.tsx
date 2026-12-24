@@ -4,10 +4,12 @@ import { useLoad, useRefData } from '../../lib/hooks';
 import { COURSE_STATUS, INSTRUCTOR_TYPES, formatDate, fullName } from '../../lib/format';
 import { STAFF_TITLES, SCHOOL_STATUS, roleLabel } from '../../lib/schools';
 import { LEVEL_LABEL, fetchPerson, usePlatformRights, type PersonSheet } from '../../lib/crm';
+import { LINK_STATUS, RELATIONS } from '../../lib/family';
 import { readPeriod } from '../../lib/dashboard';
 import { useAuth } from '../../auth/AuthProvider';
 import { AvailabilityList } from '../../components/Availability';
 import { useAccountActions } from '../../components/crm/accountActions';
+import { FamilyLinks } from '../../components/crm/FamilyLinks';
 import { JournalList } from '../../components/crm/JournalList';
 import { StatusBadge } from '../../components/crm/StatusBadge';
 import { ReasonModal, type MotivatedDecision } from '../../components/crm/ReasonModal';
@@ -102,7 +104,7 @@ function Sheet({ data, isSelf, meId, reload, className, higher }:
           {(p.role === 'student' ? p.status === 'pending' && p.review_state !== 'rejected' : candidate && inst.application_status !== 'rejected')
             && <Button variant="ghost" onClick={() => setAsking('rejected')}>Refuser</Button>}
           <Button variant="secondary" onClick={() => setEditing(true)}><Icon name="edit" /> Modifier</Button>
-          {!isSelf && <Link className="btn btn-ghost" to={`/messages?avec=${p.id}`}><Icon name="chat" /> Écrire</Link>}
+          {!isSelf && p.role !== 'parent' && <Link className="btn btn-ghost" to={`/messages?avec=${p.id}`}><Icon name="chat" /> Écrire</Link>}
           {p.role === 'instructor' && !candidate && <Link className="btn btn-ghost" to={`/admin/affectations?intervenant=${p.id}`}>Affecter</Link>}
           {isSuper && p.role === 'admin' && p.status === 'active' && !isTopAdmin && (
             <ConfirmButton variant="ghost" message={`Nommer ${fullName(p)} super administrateur ? Cette personne pourra nommer et retirer les administrateurs, et lire tout le journal.`}
@@ -134,12 +136,13 @@ function Sheet({ data, isSelf, meId, reload, className, higher }:
             ['Année de naissance', student.birth_year], ['Téléphone', student.phone],
           ]} /></Card>
         )}
-        {tab === 'tuteur' && student && (
-          <Card title="Responsable légal"><Info rows={[
+        {tab === 'tuteur' && student && (<>
+          <Card title="Comptes de parents"><FamilyLinks studentId={p.id} manage linkPeople /></Card>
+          <Card title="Responsable légal déclaré"><Info rows={[
             ['Nom', student.guardian_name], ['Lien', student.guardian_relation], ['Téléphone', student.guardian_phone], ['E-mail', student.guardian_email],
             ['Accord', student.guardian_consent ? `Donné${student.consent_at ? ` le ${formatDate(student.consent_at)}` : ''}` : <Badge tone="warning">Non donné</Badge>],
           ]} /></Card>
-        )}
+        </>)}
         {tab === 'progression' && <Progression data={data} />}
         {tab === 'assiduite' && <Attendance data={data} />}
         {tab === 'suivi' && (
@@ -148,7 +151,7 @@ function Sheet({ data, isSelf, meId, reload, className, higher }:
               <ul className="list">{data.followups.map((f) => (
                 <li key={f.id}>
                   <div className="row"><Badge tone={FOLLOW_KINDS[f.kind]?.tone}>{FOLLOW_KINDS[f.kind]?.label ?? f.kind}</Badge>
-                    <span className="small muted">{formatDate(f.at)} · {f.author ?? 'Compte supprimé'} · {f.school}</span></div>
+                    <span className="small muted">{formatDate(f.at)} · {f.author ?? 'Compte supprimé'} · {f.school}</span>{f.shared_with_parent && <Badge>Partagée avec les parents</Badge>}</div>
                   <p style={{ margin: '.3rem 0 0', whiteSpace: 'pre-wrap' }}>{f.body}</p>
                 </li>
               ))}</ul>
@@ -221,6 +224,18 @@ function Overview({ data, className, higher, openTab }: { data: PersonSheet; cla
           <Grades rows={(data.grades ?? []).slice(0, 5)} />
         </Card>
       </>
+    );
+  }
+  if (p.role === 'parent') {
+    return (
+      <Card title="Enfants">
+        {data.children?.length ? (
+          <ul className="list">{data.children.map((c) => (
+            <li key={c.id} className="list-row"><span><Link to={`/admin/personnes/${c.id}`}><strong>{fullName(c)}</strong></Link> <span className="small muted">{[c.class, RELATIONS[c.relation], `depuis le ${formatDate(c.at)}`].filter(Boolean).join(' · ')}</span></span>
+              <Badge tone={LINK_STATUS[c.status].tone}>{LINK_STATUS[c.status].label}</Badge></li>
+          ))}</ul>
+        ) : <Empty icon="group" title="Aucun enfant relié">Créez un code depuis la fiche de l’élève, onglet « Responsable légal ».</Empty>}
+      </Card>
     );
   }
   return (

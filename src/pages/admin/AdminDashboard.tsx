@@ -28,6 +28,7 @@ const BACKUP_KEYS: Record<string, string> = {
   instructor_subjects: 'instructor_id,subject_id', instructor_classes: 'instructor_id,class_id',
   school_staff: 'school_id,user_id', school_teachers: 'school_id,user_id', attendance_marks: 'sheet_id,student_id',
   video_courses: 'video_id,course_id', video_path_items: 'path_id,video_id', platform_staff: 'user_id',
+  parent_links: 'parent_id,student_id', automation_rules: 'key', ai_usage_daily: 'day,audience',
 };
 const BACKUP_TABLES = [
   'profiles', 'students', 'instructors', 'instructor_contacts', 'instructor_availabilities', 'classes', 'subjects',
@@ -39,11 +40,14 @@ const BACKUP_TABLES = [
   'instructor_subjects', 'instructor_classes', 'schools', 'school_staff', 'school_teachers', 'school_programs',
   'attendance_sheets', 'attendance_marks', 'student_followups', 'platform_staff',
   'account_reviews', 'school_years', 'class_groups', 'class_group_members',
+  'parent_links', 'consent_records', 'automation_rules', 'ai_usage_daily',
 ];
 // Écrit dans le fichier, pour que personne ne le croie complet au moment de restaurer
 const BACKUP_EXCLUDED = {
   'comptes de connexion et mots de passe': 'non lisibles depuis l’application',
   'fichiers déposés (copies, supports, vidéos)': 'à télécharger depuis le stockage Supabase',
+  'messages privés': 'seulement les vôtres et ceux qui ont été signalés : l’administration ne lit pas les autres',
+  'codes parents en attente, exécutions des automatisations': 'temporaires',
   'favoris, notifications, historique des vidéos': 'privés, visibles de leur seul propriétaire',
   'conversations avec l’assistant': 'effacées après 90 jours : une copie les conserverait plus longtemps',
   'journal des opérations': 'consultable dans Administration, Journal',
@@ -207,6 +211,8 @@ export function AdminDashboard() {
             { to: '/admin/referentiel', icon: 'category', title: 'Classes & matières', hint: 'Programme par niveau' },
             { to: '/admin/moderation', icon: 'shield', title: 'Modération', hint: 'Signalements, questions, discussions', count: data.reports },
             { to: '/admin/journal', icon: 'fact_check', title: 'Journal', hint: 'Opérations sensibles' },
+            { to: '/admin/automatisations', icon: 'bolt', title: 'Automatisations', hint: 'Rappels et rapport de la semaine' },
+            { to: '/admin/ia', icon: 'smart_toy', title: 'Usage de l’IA', hint: 'Totaux, sans aucun nom' },
             { to: '/messages', icon: 'chat', title: 'Messagerie', hint: 'Écrire à un membre' },
             { to: '/recherche', icon: 'search', title: 'Recherche', hint: 'Personnes, cours, établissements' },
           ] satisfies { to: string; icon: IconName; title: string; hint: string; count?: number }[]).map((q: { to: string; icon: IconName; title: string; hint: string; count?: number }) => (

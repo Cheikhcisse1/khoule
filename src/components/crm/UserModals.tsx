@@ -26,6 +26,7 @@ function UserEditForm({ user, isSelf, canManageAdmins, onClose, onSaved }: { use
   const { busy, run } = useAction();
   if (!ref) return null;
   // Compte administrateur : seul le super administrateur change son rôle ou son statut (la base le vérifie)
+  const parent = user.role === 'parent';   // ses liens avec les élèves n'ont de sens que dans ce rôle
   const locked = isSelf || (user.role === 'admin' && !canManageAdmins);
 
   const setStudent = (k: keyof Student) => (e: { target: { value: string } }) => setS({ ...s, [k]: e.target.value || null });
@@ -63,15 +64,15 @@ function UserEditForm({ user, isSelf, canManageAdmins, onClose, onSaved }: { use
         <div className="grid-2">
           <Field label="Prénom" required><input value={p.first_name} onChange={(e) => setP({ ...p, first_name: e.target.value })} required /></Field>
           <Field label="Nom" required><input value={p.last_name} onChange={(e) => setP({ ...p, last_name: e.target.value })} required /></Field>
-          <Field label="Rôle" hint={isSelf ? 'Vous ne pouvez pas modifier votre propre rôle.'
+          <Field label="Rôle" hint={parent ? 'Le rôle d’un parent ne change pas.' : isSelf ? 'Vous ne pouvez pas modifier votre propre rôle.'
             : !canManageAdmins ? 'Seul le super administrateur peut nommer ou retirer un administrateur.' : undefined}>
-            <select value={p.role} disabled={locked} onChange={(e) => setP({ ...p, role: e.target.value as Role })}>
-              {Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k} disabled={k === 'admin' && !canManageAdmins}>{v}</option>)}
+            <select value={p.role} disabled={locked || parent} onChange={(e) => setP({ ...p, role: e.target.value as Role })}>
+              {Object.entries(ROLE_LABEL).filter(([k]) => parent || k !== 'parent').map(([k, v]) => <option key={k} value={k} disabled={k === 'admin' && !canManageAdmins}>{v}</option>)}
             </select>
           </Field>
           <Field label="Statut du compte">
             <select value={p.status} disabled={locked} onChange={(e) => setP({ ...p, status: e.target.value as ProfileStatus })}>
-              <option value="active">Actif</option><option value="pending">En attente</option><option value="suspended">Suspendu</option>
+              <option value="active">Actif</option>{!parent && <option value="pending">En attente</option>}<option value="suspended">Suspendu</option>
             </select>
           </Field>
         </div>
@@ -121,7 +122,7 @@ function UserEditForm({ user, isSelf, canManageAdmins, onClose, onSaved }: { use
         )}
 
         <div className="modal-actions">
-          <Link className="btn btn-ghost" to={`/messages?avec=${user.id}`}><Icon name="chat" /> Écrire</Link>
+          {!parent && <Link className="btn btn-ghost" to={`/messages?avec=${user.id}`}><Icon name="chat" /> Écrire</Link>}
           <Button type="button" variant="ghost" onClick={onClose}>Annuler</Button>
           <Button type="submit" loading={busy}>Enregistrer</Button>
         </div>

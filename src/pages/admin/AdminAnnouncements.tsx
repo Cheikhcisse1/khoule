@@ -7,7 +7,7 @@ import type { Announcement } from '../../lib/types';
 import { Icon } from '../../components/Icon';
 import { Badge, Button, Card, ConfirmButton, Empty, ErrorBox, Field, PageHeader, RichText, Spinner, useAction } from '../../components/ui';
 
-const AUDIENCE: Record<string, string> = { all: 'Tout le monde', students: 'Élèves', instructors: 'Intervenants', class: 'Une classe' };
+const AUDIENCE: Record<string, string> = { all: 'Tout le monde', students: 'Élèves', instructors: 'Intervenants', parents: 'Parents', class: 'Une classe' };
 
 export function AdminAnnouncements() {
   const { profile } = useAuth();

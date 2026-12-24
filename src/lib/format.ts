@@ -36,6 +36,7 @@ export const ROLE_LABEL: Record<string, string> = {
   admin: 'Administrateur',
   instructor: 'Intervenant',
   student: 'Élève',
+  parent: 'Parent',
 };
 
 export function fullName(p?: { first_name: string; last_name: string } | null): string {

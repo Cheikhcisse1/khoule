@@ -1,4 +1,4 @@
-export type Role = 'admin' | 'instructor' | 'student';
+export type Role = 'admin' | 'instructor' | 'student' | 'parent';
 export type ProfileStatus = 'pending' | 'active' | 'suspended';
 /** Compte en attente auquel l'administration a déjà répondu : précision demandée, ou refus */
 export type ReviewState = 'to_check' | 'rejected';
@@ -267,7 +267,7 @@ export interface Announcement {
   id: string;
   title: string;
   body: string;
-  audience: 'all' | 'students' | 'instructors' | 'class';
+  audience: 'all' | 'students' | 'instructors' | 'class' | 'parents';
   class_id: number | null;
   school_id?: string | null;
   pinned: boolean;

@@ -9,15 +9,15 @@ import { Button, Field } from '../components/ui';
 import { checkPassword } from '../lib/password';
 import { AuthShell } from './AuthShell';
 
-// Trois profils distincts : élève (CI → Terminale), étudiant (Licence → Master), intervenant
-type Kind = 'eleve' | 'etudiant' | 'intervenant';
+// Quatre profils distincts : élève (CI → Terminale), étudiant (Licence → Master), intervenant, parent
+type Kind = 'eleve' | 'etudiant' | 'intervenant' | 'parent';
 const CURRENT_YEAR = new Date().getFullYear();
 
 export function Register() {
   const [params, setParams] = useSearchParams();
   const profil = params.get('profil');
-  const kind: Kind = profil === 'intervenant' || profil === 'etudiant' ? profil : 'eleve';
-  const learner = kind !== 'intervenant';
+  const kind: Kind = profil === 'intervenant' || profil === 'etudiant' || profil === 'parent' ? profil : 'eleve';
+  const learner = kind === 'eleve' || kind === 'etudiant';
   const { data: ref } = useRefData();
   const { data: allSchools } = useLoad(async () => (await supabase.from('schools').select('id,name,city,kind').order('name')).data as Pick<School, 'id' | 'name' | 'city' | 'kind'>[] | null, []);
   const { data: programs } = useLoad(async () => (await supabase.from('school_programs').select('id,school_id,name,class_ids').order('name')).data as SchoolProgram[] | null, []);
@@ -55,7 +55,7 @@ export function Register() {
     if (!charter) return setError('Veuillez accepter la charte d’utilisation.');
 
     const common = { first_name: f.first_name?.trim(), last_name: f.last_name?.trim(), phone: f.phone?.trim() };
-    const data = learner
+    const data = kind === 'parent' ? { first_name: common.first_name, last_name: common.last_name, role: 'parent' } : learner
       ? {
           ...common, role: 'student', class_id: f.class_id, school: f.school, school_id: f.school_id ?? '', program_id: f.program_id ?? '', birth_year: f.birth_year ?? '',
           guardian_name: f.guardian_name, guardian_relation: f.guardian_relation,
@@ -74,7 +74,7 @@ export function Register() {
     });
     setBusy(false);
     if (error) return setError(translateError(error.message));
-    if (res.session) navigate(learner ? '/en-attente' : '/candidature', { replace: true });
+    if (res.session) navigate(kind === 'parent' ? '/parent' : learner ? '/en-attente' : '/candidature', { replace: true });
     else setDone(true);
   };
 
@@ -85,6 +85,7 @@ export function Register() {
         {kind === 'intervenant' && (
           <p className="muted">Votre candidature sera ensuite examinée par l’administration.</p>
         )}
+        {kind === 'parent' && <p className="muted">À la première connexion, saisissez le code remis par l’établissement de votre enfant.</p>}
         <Link to="/connexion" className="btn btn-primary btn-block">Aller à la connexion</Link>
       </AuthShell>
     );
@@ -92,8 +93,8 @@ export function Register() {
 
   return (
     <AuthShell title="Créer un compte" subtitle="Rejoignez la communauté éducative de Khoulé." wide>
-      <div className="segmented segmented-3" role="radiogroup" aria-label="Type de compte">
-        {([['eleve', 'Élève', 'CI → Terminale'], ['etudiant', 'Étudiant', 'Licence → Master'], ['intervenant', 'Enseignant', 'Je veux enseigner']] as const).map(([k, label, hint]) => (
+      <div className="segmented segmented-3 segmented-4" role="radiogroup" aria-label="Type de compte">
+        {([['eleve', 'Élève', 'CI → Terminale'], ['etudiant', 'Étudiant', 'Licence → Master'], ['intervenant', 'Enseignant', 'Je veux enseigner'], ['parent', 'Parent', 'Suivre mon enfant']] as const).map(([k, label, hint]) => (
           <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => switchKind(k)}>
             {label}<small>{hint}</small>
           </button>
@@ -107,7 +108,9 @@ export function Register() {
           <Field label="Nom" required><input value={f.last_name ?? ''} onChange={set('last_name')} required autoComplete="family-name" /></Field>
         </div>
 
-        {learner ? (
+        {kind === 'parent' ? (
+          <p className="alert alert-info" style={{ margin: 0 }}><span>L’établissement de votre enfant, ou l’administration, vous remet un code qui relie votre compte au sien. Vous le saisirez après l’inscription.</span></p>
+        ) : learner ? (
           <>
             <div className="grid-2">
               <Field label={higherEd ? 'Niveau d’études' : 'Classe'} required>
@@ -207,7 +210,7 @@ export function Register() {
         </label>
 
         <Button type="submit" loading={busy} className="btn-block">
-          {kind === 'etudiant' ? 'Créer mon compte étudiant' : kind === 'eleve' ? 'Créer mon compte élève' : 'Envoyer ma candidature'}
+          {kind === 'etudiant' ? 'Créer mon compte étudiant' : kind === 'eleve' ? 'Créer mon compte élève' : kind === 'parent' ? 'Créer mon compte parent' : 'Envoyer ma candidature'}
         </Button>
         <p className="center muted">Déjà inscrit ? <Link to="/connexion">Se connecter</Link></p>
       </form>

@@ -821,3 +821,29 @@ button.tt-slot { border-top: 0; border-right: 0; border-bottom: 0; font: inherit
   .table td.row { flex-wrap: nowrap; }
   .toolbar > input, .toolbar > select { max-width: none; flex: 1 1 140px; min-width: 0; }
 }
+
+/* Inscription : quatre profils, deux par deux sur téléphone */
+.segmented-4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 560px) { .segmented-4 { grid-template-columns: 1fr 1fr; } }
+
+/* Parents : code d'invitation, affiché une seule fois */
+.invite-code { display: grid; gap: .35rem; justify-items: start; background: var(--green-100); border-radius: var(--radius); padding: 1rem; margin: .75rem 0; }
+.invite-code strong { font-size: 1.6rem; letter-spacing: .08em; color: var(--green-800); }
+.code-input { font-size: 1.2rem; letter-spacing: .08em; text-transform: uppercase; }
+.search-none { flex: 1; }
+
+/* Avis sous une carte : même écart qu'entre deux cartes, bouton sur une ligne */
+.card + .alert, .card + .grid-dash, .grid-dash + .card, .grid-dash + p { margin-top: 1rem; }
+.alert > .btn { flex-shrink: 0; white-space: nowrap; }
+
+/* Automatisations : réglages d'une règle */
+.rule-fields { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; margin-bottom: .75rem; }
+.rule-fields label { display: grid; gap: .25rem; font-weight: 700; font-size: .9rem; }
+.rule-fields .row { font-weight: 400; flex-wrap: nowrap; }
+.rule-fields input { width: 90px; }
+
+/* Contenus proposés sous une matière */
+.support-contents { margin-top: .35rem; }
+.support-contents summary { cursor: pointer; color: var(--green-800); font-weight: 700; }
+.support-contents ul { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .4rem; }
+.support-contents li { display: flex; gap: .4rem; align-items: flex-start; }

@@ -200,11 +200,13 @@ Toutes **désactivées au départ**, activables une par une, en notifications in
 |---|---|---|---|
 | Nouvelle inscription | à l'inscription | administration, établissement | existe déjà, toujours active |
 | Nouveau cours publié | à la publication | élèves concernés | existe déjà, toujours active |
-| Élève inactif | 14 jours sans activité (réglable) | l'élève, puis l'enseignant | à créer |
-| Devoir ou évaluation proche | 48 h avant (réglable) | élèves n'ayant pas rendu | à créer |
-| Contenu à valider | en attente depuis 3 jours | administration, resp. pédagogique | à créer |
-| Rapport hebdomadaire | lundi matin | administration, direction | à créer |
-| Difficultés répétées | seuil du § 5.6 | l'enseignant du cours | à créer |
+| Élève inactif | 14 jours sans activité (réglable) | l'élève, puis l'enseignant 7 jours après (réglable) | à activer |
+| Devoir ou évaluation proche | 48 h avant (réglable) | élèves n'ayant pas rendu | à activer |
+| Contenu à valider | en attente depuis 3 jours (réglable) | administration | à activer |
+| Rapport hebdomadaire | lundi matin | administration, direction (chiffres de son établissement) | à activer |
+| Difficultés répétées | seuil du § 5.6 (réglable) | l'enseignant du cours | à activer |
+
+Le responsable pédagogique consulte les réglages et les exécutions, sans être prévenu des contenus en attente : la validation des vidéos revient à l'administration.
 
 Une même alerte n'est pas renvoyée deux fois, et chaque exécution est enregistrée avec son résultat.
 
@@ -215,7 +217,11 @@ Une même alerte n'est pas renvoyée deux fois, et chaque exécution est enregis
 3. Il voit les notes, l'assiduité, les devoirs et les observations **expressément partagées** avec lui.
 
 Il ne voit **jamais** : messages privés, questions posées, conversations avec l'assistant, autres élèves.
-Un élève ne peut pas créer lui-même le lien. Pour un étudiant majeur, le lien demande son accord.
+Un élève ne peut pas créer lui-même le lien. Pour un élève majeur ou un étudiant du supérieur, le lien demande son accord, qu'il peut retirer.
+
+Dans la base, `auth_role()` renvoie « rien » pour un parent : toutes les règles existantes lui sont donc fermées d'elles-mêmes.
+Il ne lit que `my_children()`, `child_overview()` et les annonces qui le concernent. Dans l'interface, seules les pages
+« Mes enfants », « Annonces » et « Mon profil » lui sont ouvertes.
 Un établissement peut révoquer un lien à tout moment, ce qui coupe l'accès immédiatement.
 
 ## 7. Journal
@@ -230,8 +236,9 @@ Conservation proposée : 24 mois (décision D3).
 
 ```
 src/lib/crm.ts                 appels crm_*, types, définitions des indicateurs
-src/components/crm/            DataTable, Filters, PersonHeader, LineChart
-src/pages/admin/People.tsx     PersonPage, Enrollments, Tracking, AiUsage, Automations, AuditLog
+src/lib/dashboard, progress, family, automations   un fichier par domaine : appels et types
+src/components/crm/            TimeChart, PeriodFilter, SubjectProgress, FamilyLinks, SupportContents, JournalList…
+src/pages/admin/               People, PersonPage, Enrollments, Pedagogy, Automations, AiUsage, AuditLog
 src/pages/parent/              espace parent
 supabase/migrations/           migrations 30 à 37, inverses dans supabase/inverses/
 supabase/tests/rls_test_x_crm_*  un fichier par lot, lancé en dernier
@@ -265,7 +272,7 @@ La page `/confidentialite` devra changer **avant** la mise en ligne des lots con
 - lot 2 : existence et durée du journal (fait) ;
 - lot 3 : historique des décisions sur les inscriptions, avec leur motif (fait) ;
 - lot 4 : signal « À accompagner » (fait) ;
-- lot 5 : espace parent (elle annonce aujourd'hui que les observations ne sont visibles que de l'établissement et de l'administration).
+- lot 5 : espace parent, observations partagées, rappels, messages privés lus seulement s'ils sont signalés (fait).
 
 La situation de la plateforme vis-à-vis de la loi sénégalaise 2008-12 (déclaration auprès de la CDP) est à vérifier avec un juriste ou la CDP.
 
@@ -281,4 +288,4 @@ La situation de la plateforme vis-à-vis de la loi sénégalaise 2008-12 (décla
 | D6 | Les observations sont-elles visibles des parents ? | Seulement celles que l'établissement partage |
 
 D1 s'applique dans l'application : un administrateur sans vérification en deux étapes ne voit que l'écran qui l'active.
-D4 et D6 seront réalisés au lot 5.
+D4 et D6 sont dans la migration 36.

@@ -1,8 +1,10 @@
 import { must, supabase } from './supabase';
 import { useLoad } from './hooks';
+import { RULES } from './automations';
 import { ROLE_LABEL } from './format';
 import { STAFF_TITLES } from './schools';
 import type { Availability } from '../components/Availability';
+import type { LinkStatus, Relation } from './family';
 import type { Instructor, Profile, ProfileStatus, ReviewState, Role, Student } from './types';
 
 // CRM : listes, fiche, journal. Tout vient des fonctions crm_* de la base, qui vérifient elles-mêmes les droits
@@ -14,6 +16,7 @@ export const PEOPLE_KINDS = {
   inst_scolaire: 'Intervenants du scolaire',
   inst_superieur: 'Intervenants du supérieur',
   staff: 'Responsables d’établissement',
+  parents: 'Parents',
   admins: 'Administrateurs',
 } as const;
 export type PeopleKind = keyof typeof PEOPLE_KINDS;
@@ -38,6 +41,8 @@ export interface PersonRow {
   class_id: number | null; school: string | null; titles: { title: string; school: string }[] | null;
   instructor_type: Instructor['instructor_type'] | null; specialty: string | null;
   application_status: Instructor['application_status'] | null; level: PlatformLevel | null;
+  /** Parent : noms des enfants reliés */
+  children?: string | null;
 }
 export interface PeoplePage {
   total: number; size: number; rows: PersonRow[]; counts: Partial<Record<PeopleKind, { total: number; pending: number }>>;
@@ -89,7 +94,9 @@ export interface PersonSheet {
   quizzes?: { id: string; title: string; course: string; attempts: number; best: number; at: string }[];
   attendance?: { present: number; absent: number; retard: number; excuse: number };
   absences?: { id: string; day: string; label: string; status: 'absent' | 'retard' | 'excuse'; note: string | null; course: string | null }[];
-  followups?: { id: string; kind: string; body: string; at: string; school: string; author: string | null }[];
+  followups?: { id: string; kind: string; body: string; at: string; school: string; author: string | null; shared_with_parent?: boolean }[];
+  // Parent
+  children?: { id: string; first_name: string; last_name: string; class: string | null; relation: Relation; status: LinkStatus; at: string }[];
   // Intervenant
   instructor?: (Instructor & { phone: string | null; whatsapp: string | null }) | null;
   wish_subjects?: string[];
@@ -142,9 +149,10 @@ export interface JournalEntry {
 
 export const JOURNAL_GROUPS: Record<string, string> = {
   role: 'Rôles', status: 'Statuts', review: 'Inscriptions', account: 'Comptes', platform: 'Super administrateur', staff: 'Équipes d’établissement',
-  guardian: 'Responsable légal', grade: 'Notes', course: 'Cours', person: 'Fiches ouvertes', backup: 'Sauvegardes',
+  guardian: 'Responsable légal', parent: 'Comptes parents', automation: 'Automatisations', grade: 'Notes', course: 'Cours', person: 'Fiches ouvertes', backup: 'Sauvegardes',
 };
 
+const RULE_TITLE = Object.fromEntries(Object.entries(RULES).map(([k, v]) => [k, v.title]));
 const GUARDIAN_FIELDS: Record<string, string> = { name: 'nom', relation: 'lien', phone: 'téléphone', email: 'e-mail', consent: 'accord' };
 const label = (map: Record<string, string>, v: unknown) => map[String(v)] ?? String(v ?? '—');
 
@@ -168,6 +176,15 @@ export function describeEntry(e: Pick<JournalEntry, 'action' | 'details' | 'cour
     case 'staff.update': return `Fonction ou classes modifiées : ${label(STAFF_TITLES, d.title)}`;
     case 'staff.remove': return `Retiré de l’équipe : ${label(STAFF_TITLES, d.title)}`;
     case 'guardian.update': return `Responsable légal modifié : ${(Array.isArray(d.fields) ? d.fields : []).map((f) => label(GUARDIAN_FIELDS, f)).join(', ')}`;
+    case 'parent.invite': return 'Code parent créé';
+    case 'parent.link': return 'Parent relié à l’élève';
+    case 'parent.accept': return 'Demande d’un parent acceptée';
+    case 'parent.refuse': return 'Demande d’un parent refusée';
+    case 'parent.revoke': return 'Accès d’un parent retiré';
+    case 'parent.consent': return 'Accord donné par un parent';
+    case 'parent.withdraw': return 'Accord retiré par un parent';
+    case 'automation.change': return `Automatisation ${d.enabled ? 'activée ou réglée' : 'éteinte'} : ${label(RULE_TITLE, d.rule)}`;
+    case 'automation.run': return `Automatisation lancée : ${label(RULE_TITLE, d.rule)}`;
     case 'grade.update': return `Note modifiée${e.course ? ` · ${e.course}` : ''}`;
     case 'grade.delete': return `Note supprimée${e.course ? ` · ${e.course}` : ''}`;
     case 'course.delete': return `Cours supprimé : ${String(d.title ?? '—')}`;
