@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import type { DraftQuestion } from './quiz';
+import { fr, type Justified } from './stylo';
 
 // Appels à l'Edge Function `ai` (Groq gratuit côté serveur, la clé n'est jamais dans le navigateur).
 export type AiMode = 'tutor' | 'instructor';
@@ -20,6 +21,7 @@ export const SOURCE_KIND: Record<AiSource['kind'], string> = { lesson: 'Leçon',
 export interface AiCorrection {
   note: number;
   appreciation: string;
+  justification?: string;
   details?: { question: string; statut: string; points: string; commentaire: string }[];
   points_forts?: string[];
   a_retravailler?: string[];
@@ -97,11 +99,20 @@ export const preCorrect = (submissionId: string) =>
 export const draftQuiz = (doc: string, count: number) =>
   invoke<{ questions: DraftQuestion[]; remaining: number }>({ mode: 'quiz', doc, count });
 
+/** Début de la ligne qui annonce la note expliquée dans les commentaires. */
+export const WHY = 'Pourquoi cette note :';
+
 /** Met en forme la pré-correction en texte pour le champ « Commentaires ». */
-export function correctionText(c: AiCorrection): string {
+export function correctionText(c: AiCorrection, j: Justified, max: number): string {
   const icon: Record<string, string> = { juste: '✅', partiel: '🟠', faux: '❌', absent: '⬜' };
   const parts = [c.appreciation?.trim()];
-  if (c.details?.length) parts.push(c.details.map((d) => `${icon[d.statut] ?? '•'} ${d.question} (${d.points}) : ${d.commentaire}`).join('\n'));
+  const why = [
+    j.total && j.note !== null ? `${WHY} ${fr(j.note)}/${fr(max)}` : 'Détail de la correction :',
+    c.justification?.trim(),
+    ...(c.details ?? []).map((d) => `${icon[d.statut] ?? '•'} ${d.question} (${d.points}) : ${d.commentaire}`),
+    j.total && `Total : ${j.total}`,
+  ].filter(Boolean);
+  if (why.length > 1) parts.push(why.join('\n'));
   if (c.points_forts?.length) parts.push('Points forts : ' + c.points_forts.join(' ; '));
   if (c.a_retravailler?.length) parts.push('À retravailler : ' + c.a_retravailler.join(' ; '));
   return plainText(parts.filter(Boolean).join('\n\n'));

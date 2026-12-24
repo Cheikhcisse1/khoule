@@ -6,6 +6,7 @@
 - Une page qui ne peut pas s'afficher montre un message et un bouton pour recharger.
 - Le super administrateur nomme ou retire un responsable pédagogique depuis la fiche d'un intervenant validé.
 - Stylo Rouge lit le texte des copies rendues en PDF (jusqu'à trois). Un PDF scanné, sans texte, est signalé à l'intervenant.
+- Stylo Rouge justifie sa note : points gagnés et perdus question par question, avec le total. Une addition fausse de l'IA est corrigée et signalée.
 
 ## Décembre 2026 — CRM intégré
 
