@@ -3,7 +3,7 @@ import { useLoad } from './hooks';
 import { ROLE_LABEL } from './format';
 import { STAFF_TITLES } from './schools';
 import type { Availability } from '../components/Availability';
-import type { Instructor, Profile, ProfileStatus, Role, Student } from './types';
+import type { Instructor, Profile, ProfileStatus, ReviewState, Role, Student } from './types';
 
 // CRM : listes, fiche, journal. Tout vient des fonctions crm_* de la base, qui vérifient elles-mêmes les droits
 // de l'appelant, filtrent et paginent : l'écran ne fait qu'afficher.
@@ -34,7 +34,7 @@ export interface PeopleFilters {
 }
 
 export interface PersonRow {
-  id: string; role: Role; status: ProfileStatus; first_name: string; last_name: string; created_at: string;
+  id: string; role: Role; status: ProfileStatus; review_state: ReviewState | null; first_name: string; last_name: string; created_at: string;
   class_id: number | null; school: string | null; titles: { title: string; school: string }[] | null;
   instructor_type: Instructor['instructor_type'] | null; specialty: string | null;
   application_status: Instructor['application_status'] | null; level: PlatformLevel | null;
@@ -135,7 +135,7 @@ export interface JournalEntry {
 }
 
 export const JOURNAL_GROUPS: Record<string, string> = {
-  role: 'Rôles', status: 'Statuts', account: 'Comptes', platform: 'Super administrateur', staff: 'Équipes d’établissement',
+  role: 'Rôles', status: 'Statuts', review: 'Inscriptions', account: 'Comptes', platform: 'Super administrateur', staff: 'Équipes d’établissement',
   guardian: 'Responsable légal', grade: 'Notes', course: 'Cours', person: 'Fiches ouvertes', backup: 'Sauvegardes',
 };
 
@@ -148,6 +148,9 @@ export function describeEntry(e: Pick<JournalEntry, 'action' | 'details' | 'cour
   switch (e.action) {
     case 'role.change': return `Rôle changé : ${label(ROLE_LABEL, d.from)} → ${label(ROLE_LABEL, d.to)}`;
     case 'status.change': return `Statut changé : ${label(STATUS_LABEL, d.from)} → ${label(STATUS_LABEL, d.to)}`;
+    case 'review.to_check': return 'Inscription : précision demandée';
+    case 'review.rejected': return d.scope === 'school' ? 'Élève refusé par l’établissement' : d.scope === 'application' ? 'Candidature refusée' : 'Inscription refusée';
+    case 'review.approved': return 'Élève validé par l’établissement';
     case 'account.create': return 'Compte de responsable créé';
     case 'account.delete': return 'Compte supprimé';
     case 'account.delete_failed': return 'Suppression du compte non aboutie';

@@ -10,6 +10,7 @@ import { ReportCardsButton } from '../components/ReportCards';
 import { JournalList } from '../components/crm/JournalList';
 import { Button, Card, Empty, ErrorBox, PageHeader, Spinner, StatCard, Tabs, type TabItem } from '../components/ui';
 import { AdminPanel } from './school/AdminPanel';
+import { ClassesPanel } from './school/ClassesPanel';
 import { CoursesPanel } from './school/CoursesPanel';
 import { FollowupModal } from './school/FollowupModal';
 import { NewsPanel } from './school/NewsPanel';
@@ -20,7 +21,7 @@ import { StudentsPanel } from './school/StudentsPanel';
 import { TeamPanel } from './school/TeamPanel';
 import type { SchoolStudent } from './school/shared';
 
-type Tab = 'dash' | 'students' | 'programs' | 'courses' | 'planning' | 'roll' | 'grades' | 'admin' | 'news' | 'team' | 'journal';
+type Tab = 'dash' | 'students' | 'classes' | 'programs' | 'courses' | 'planning' | 'roll' | 'grades' | 'admin' | 'news' | 'team' | 'journal';
 interface GradeRow { student_id: string; score: number; max_score: number; course: { title: string; subject: { name: string } | null } | null; assignment: { exercise: { title: string } | null } | null }
 
 /**
@@ -56,6 +57,7 @@ export function SchoolSpace() {
     { id: 'dash', icon: 'dashboard', label: 'Tableau de bord' },
     { id: 'students', icon: higher ? 'school' : 'group', label: higher ? 'Étudiants' : 'Élèves' },
     ...(higher ? [{ id: 'programs', icon: 'explore', label: 'Filières' }] satisfies TabItem<Tab>[] : []),
+    { id: 'classes', icon: 'apartment', label: 'Classes' },
     { id: 'courses', icon: 'menu_book', label: 'Cours' },
     { id: 'planning', icon: 'event_note', label: 'Planning' },
     { id: 'roll', icon: 'how_to_reg', label: 'Appel' },
@@ -90,7 +92,7 @@ function SchoolPanels({ st, tab, setTab, uid }: { st: SchoolStaff; tab: Tab; set
   const { data, error, loading, reload } = useLoad(async () => {
     const [students, courses, programs] = await Promise.all([
       supabase.from('students')
-        .select('*, profile:profiles(first_name,last_name,status)')
+        .select('*, profile:profiles(first_name,last_name,status,review_state)')
         .eq('school_id', st.school_id).then(must),
       supabase.from('courses').select(COURSE_SELECT).eq('school_id', st.school_id)
         .order('created_at', { ascending: false }).then(must),
@@ -162,6 +164,8 @@ function SchoolPanels({ st, tab, setTab, uid }: { st: SchoolStaff; tab: Tab; set
   );
 
   if (tab === 'students') return <><StudentsPanel st={st} students={data.students} cls={cls} programs={data.programs} onChange={reload} onFollow={setFollow} />{followModal}</>;
+
+  if (tab === 'classes') return <ClassesPanel schoolId={st.school_id} higher={higher} levels={myClasses} programs={data.programs} students={approved} />;
 
   if (tab === 'planning') return <PlanningPanel courses={data.courses} myClasses={myClasses} programs={data.programs} canEdit />;
 

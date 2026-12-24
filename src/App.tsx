@@ -26,6 +26,7 @@ const InstructorDashboard = lazy(() => import('./pages/instructor/InstructorDash
 const InstructorCourses = lazy(() => import('./pages/instructor/InstructorCourses').then((m) => ({ default: m.InstructorCourses })));
 const Corrections = lazy(() => import('./pages/instructor/Corrections').then((m) => ({ default: m.Corrections })));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
+const Enrollments = lazy(() => import('./pages/admin/Enrollments').then((m) => ({ default: m.Enrollments })));
 const People = lazy(() => import('./pages/admin/People').then((m) => ({ default: m.People })));
 const PersonPage = lazy(() => import('./pages/admin/PersonPage').then((m) => ({ default: m.PersonPage })));
 const AuditLog = lazy(() => import('./pages/admin/AuditLog').then((m) => ({ default: m.AuditLog })));
@@ -115,11 +116,12 @@ export default function App() {
 
         {/* Administration */}
         <Route path="/admin" element={<RequireRole roles={['admin']}><AdminDashboard /></RequireRole>} />
+        <Route path="/admin/inscriptions" element={<RequireRole roles={['admin']}><Enrollments /></RequireRole>} />
         <Route path="/admin/personnes" element={<RequireRole roles={['admin']}><People /></RequireRole>} />
         <Route path="/admin/personnes/:id" element={<RequireRole roles={['admin']}><PersonPage /></RequireRole>} />
         <Route path="/admin/journal" element={<RequireRole roles={['admin']}><AuditLog /></RequireRole>} />
         {/* Ancienne adresse, encore citée par les notifications */}
-        <Route path="/admin/utilisateurs" element={<Navigate to="/admin/personnes" replace />} />
+        <Route path="/admin/utilisateurs" element={<Navigate to="/admin/inscriptions" replace />} />
         <Route path="/admin/referentiel" element={<RequireRole roles={['admin']}><AdminReferential /></RequireRole>} />
         <Route path="/admin/affectations" element={<RequireRole roles={['admin']}><AdminAssignments /></RequireRole>} />
         <Route path="/admin/cours" element={<RequireRole roles={['admin']}><AdminCourses /></RequireRole>} />

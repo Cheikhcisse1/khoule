@@ -1,5 +1,6 @@
 import { must, supabase, translateError } from '../../lib/supabase';
-import { useAction } from '../ui';
+import { useAction, useToast } from '../ui';
+import type { Decision } from '../../lib/enrollments';
 import type { PlatformLevel } from '../../lib/crm';
 import type { ProfileStatus, Role } from '../../lib/types';
 
@@ -8,16 +9,17 @@ export interface Account { id: string; role: Role; status: ProfileStatus; first_
 /** Actions sur un compte, communes à la liste et à la fiche. */
 export function useAccountActions(reload: () => Promise<unknown>) {
   const { busy, run } = useAction();
+  const toast = useToast();
 
-  const review = (u: Account, decision: 'approved' | 'rejected', reason?: string) => run(async () => {
-    must(await supabase.rpc('review_instructor', { p_instructor: u.id, p_decision: decision, p_reason: reason ?? null }));
+  /** Toute décision passe par la base, qui l'applique, l'inscrit à l'historique et prévient la personne. */
+  const decide = (u: Account, decision: Decision, reason?: string) => run(async () => {
+    const status = must(await supabase.rpc('review_account', { p_user: u.id, p_decision: decision, p_reason: reason ?? null })) as ProfileStatus;
+    toast(decision === 'approved' ? (u.role === 'instructor' ? `${u.first_name} est maintenant intervenant. Pensez à l’affecter.` : `${u.first_name} peut maintenant accéder aux cours.`)
+      : decision === 'reactivated' ? (status === 'pending' ? 'Compte réactivé. Il attend toujours d’être validé.' : 'Compte réactivé.')
+      : decision === 'to_check' ? `Demande envoyée à ${u.first_name}.`
+      : decision === 'rejected' ? `Refus enregistré. ${u.first_name} est prévenu(e).` : 'Compte suspendu.');
     await reload();
-  }, decision === 'approved' ? `${u.first_name} est maintenant intervenant. Pensez à l’affecter.` : 'Candidature refusée.');
-
-  const setStatus = (u: Account, status: 'active' | 'suspended') => run(async () => {
-    must(await supabase.from('profiles').update({ status }).eq('id', u.id));
-    await reload();
-  }, status === 'suspended' ? 'Compte suspendu.' : u.status === 'pending' ? `${u.first_name} peut maintenant accéder aux cours.` : 'Compte réactivé.');
+  });
 
   const remove = (u: Account, after: () => unknown = reload) => run(async () => {
     // La suppression du compte d'authentification nécessite la clé service : Edge Function sécurisée
@@ -34,5 +36,5 @@ export function useAccountActions(reload: () => Promise<unknown>) {
     await reload();
   }, level ? 'Titre donné.' : 'Titre retiré.');
 
-  return { busy, review, setStatus, remove, setLevel };
+  return { busy, decide, remove, setLevel };
 }

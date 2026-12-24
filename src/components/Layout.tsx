@@ -49,7 +49,8 @@ const NAV: Record<Role, NavEntry[]> = {
   ],
   admin: [
     { to: '/admin', label: 'Tableau de bord', short: 'Accueil', icon: 'dashboard', end: true },
-    { to: '/admin/personnes', label: 'Personnes', short: 'Personnes', icon: 'group', section: 'Communauté' },
+    { to: '/admin/inscriptions', label: 'Inscriptions', icon: 'how_to_reg', section: 'Communauté' },
+    { to: '/admin/personnes', label: 'Personnes', short: 'Personnes', icon: 'group' },
     { to: '/admin/ecoles', label: 'Établissements', icon: 'apartment' },
     { to: '/admin/affectations', label: 'Affectations', icon: 'assignment_ind' },
     { to: '/admin/annonces', label: 'Annonces', icon: 'campaign' },

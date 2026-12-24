@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { must, supabase } from '../../lib/supabase';
 import { useLoad, useRefData } from '../../lib/hooks';
 import { COURSE_FORMAT, fullName } from '../../lib/format';
+import { fetchCurrentGroups } from '../../lib/classes';
 import { isHigher } from '../../lib/schools';
 import type { Course, PersonName, SchoolStaff } from '../../lib/types';
 import { CourseCard } from '../../components/CourseBits';
@@ -34,10 +35,12 @@ function SchoolCourseModal({ st, myClasses, onClose, onDone }:
   const { data: teachers } = useLoad(async () =>
     must(await supabase.from('profiles').select('id, first_name, last_name')
       .eq('role', 'instructor').eq('status', 'active').order('last_name')) as (PersonName & { id: string })[], []);
-  const [f, setF] = useState({ class_id: String(myClasses[0]?.id ?? ''), subject_id: '', instructor_id: '', title: '', description: '', format: 'cours', publish: false });
+  const [f, setF] = useState({ class_id: String(myClasses[0]?.id ?? ''), subject_id: '', instructor_id: '', group_id: '', title: '', description: '', format: 'cours', publish: false });
+  const { data: groups } = useLoad(() => fetchCurrentGroups(st.school_id), [st.school_id]);
   const { busy, run } = useAction();
 
   if (!ref || !teachers) return <Modal open onClose={onClose} title="Nouveau cours de l’école"><Spinner /></Modal>;
+  const levelGroups = (groups ?? []).filter((g) => String(g.class_id) === f.class_id);
   const subjects = ref.subjects.filter((s) => ref.classSubjects.some((cs) => String(cs.class_id) === f.class_id && cs.subject_id === s.id));
 
   const save = (e: FormEvent) => {
@@ -45,7 +48,7 @@ function SchoolCourseModal({ st, myClasses, onClose, onDone }:
     void run(async () => {
       must(await supabase.from('courses').insert({
         title: f.title, description: f.description || null, class_id: Number(f.class_id), subject_id: Number(f.subject_id),
-        instructor_id: f.instructor_id, status: f.publish ? 'published' : 'draft', format: f.format, school_id: st.school_id,
+        instructor_id: f.instructor_id, status: f.publish ? 'published' : 'draft', format: f.format, school_id: st.school_id, group_id: f.group_id || null,
       }));
       onClose(); await onDone();
     }, f.publish ? 'Cours publié : les élèves validés de la classe sont notifiés.' : 'Cours créé en brouillon.');
@@ -55,8 +58,8 @@ function SchoolCourseModal({ st, myClasses, onClose, onDone }:
     <Modal open onClose={onClose} title="Nouveau cours de l’école">
       <form className="form" onSubmit={save}>
         <div className="grid-2">
-          <Field label="Classe" required>
-            <select value={f.class_id} onChange={(e) => setF({ ...f, class_id: e.target.value, subject_id: '' })} required>
+          <Field label={groups?.length ? 'Niveau' : 'Classe'} required>
+            <select value={f.class_id} onChange={(e) => setF({ ...f, class_id: e.target.value, subject_id: '', group_id: '' })} required>
               {myClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </Field>
@@ -66,6 +69,14 @@ function SchoolCourseModal({ st, myClasses, onClose, onDone }:
               {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </Field>
+          {levelGroups.length > 0 && (
+            <Field label="Classe" hint="Pour l’appel. Le cours reste ouvert à tout le niveau.">
+              <select value={f.group_id} onChange={(e) => setF({ ...f, group_id: e.target.value })}>
+                <option value="">Tout le niveau</option>
+                {levelGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            </Field>
+          )}
           <Field label="Enseignant" required hint="Intervenant ou professeur ayant un compte validé">
             <select value={f.instructor_id} onChange={(e) => setF({ ...f, instructor_id: e.target.value })} required>
               <option value="">Choisir…</option>
