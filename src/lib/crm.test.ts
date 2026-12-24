@@ -1,3 +1,4 @@
+import { note, note20, ruleText, trend } from './progress';
 import { describe, expect, it } from 'vitest';
 import { JOURNAL_GROUPS, PEOPLE_KINDS, describeEntry, readFilters, writeFilters } from './crm';
 import { describeReview, missingText, readEnrollmentFilters, statusLabel, writeEnrollmentFilters } from './enrollments';
@@ -102,5 +103,22 @@ describe('tableau de bord', () => {
     expect(ticks(3)).toEqual([0, 1, 2, 3]);
     expect(ticks(87)).toEqual([0, 50, 100]);
     expect(ticks(10)).toEqual([0, 5, 10]);
+  });
+});
+
+describe('suivi pédagogique', () => {
+  it('écrit les notes à la française, sans zéro inutile', () => {
+    expect(note(9.5)).toBe('9,5');
+    expect(note(12)).toBe('12');
+    expect(note20(null)).toBe('—');
+    expect(ruleText({ min_works: 3, last_works: 5, threshold: 10 })).toMatch(/3 travaux.*10\/20.*5 derniers/);
+  });
+  it('ne parle de tendance que s’il y a de quoi comparer', () => {
+    const five = [1, 2, 3, 4, 5];
+    expect(trend({ works: 5, average: 8, recent: 12, last_notes: five })).toBeNull();
+    expect(trend({ works: 9, average: 8, recent: 12, last_notes: five })).toBe('up');
+    expect(trend({ works: 9, average: 12, recent: 10.5, last_notes: five })).toBe('down');
+    expect(trend({ works: 9, average: 12, recent: 11.5, last_notes: five })).toBeNull();
+    expect(trend({ works: 0, average: null, recent: null, last_notes: [] })).toBeNull();
   });
 });

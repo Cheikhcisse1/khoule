@@ -1,6 +1,6 @@
 # Architecture du CRM intégré
 
-> **Statut : validé le 24 décembre 2026, avec les choix D1 à D6.** Lot 2 en ligne. Lot 3 développé et testé en local, pas encore en ligne.
+> **Statut : validé le 24 décembre 2026, avec les choix D1 à D6.** Lots 2 et 3 en ligne. Lot 4 développé et testé en local, pas encore en ligne.
 > Le détail des tables est dans [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), l'existant dans [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 1. Principes
@@ -90,7 +90,7 @@ L = lecture, E = écriture, — = aucun accès. « Son périmètre » : son éta
 | Fiche | `/admin/personnes/:id` | Fiche complète d'une personne | nouveau |
 | Inscriptions | `/admin/inscriptions` | File de validation, motifs, historique | nouveau |
 | Établissements | `/admin/ecoles` | Établissements, équipes, classes, effectifs | page existante enrichie |
-| Suivi | `/admin/suivi` | Résultats par matière et niveau, difficultés | nouveau |
+| Suivi pédagogique | `/admin/suivi` | Résultats par matière et niveau, élèves à accompagner, contenus les plus suivis | nouveau |
 | Contenus | `/admin/cours`, `/videos`, `/documents` | Validation, archivage, plus consultés | pages existantes |
 | Communication | `/admin/annonces`, `/messages` | Annonces, messages | pages existantes |
 | Assistant IA | `/admin/ia` | Volume d'usage, contenus lus | nouveau |
@@ -163,8 +163,20 @@ L'établissement garde sa propre décision sur ses élèves ; elle n'ouvre pas u
 ### 5.6 Suivi pédagogique
 Progression par matière et par niveau, à partir des notes, quiz et leçons. Un enseignant ne voit que les élèves de ses cours.
 
-**Difficulté détectée** : au moins 3 travaux notés dans une matière et moyenne des 5 derniers sous 10/20. Le seuil est réglable.
-C'est un signal pour l'enseignant, jamais une décision automatique ni une étiquette visible des autres élèves.
+**Difficulté détectée** : au moins 3 travaux notés dans une matière et moyenne des 5 derniers sous 10/20. Le seuil deviendra réglable au lot 5.
+Un travail noté est un devoir corrigé ou un quiz publié (meilleur essai, un seul par quiz), dans un cours publié que l'élève suit.
+C'est un signal pour les adultes qui accompagnent l'élève, jamais une décision automatique. Ni l'élève ni les autres élèves ne le voient.
+
+| Écran | Pour qui | Contenu |
+|---|---|---|
+| `/intervenant/suivi` | Enseignant | Ses élèves à accompagner, dans ses cours ; sa propre activité sur une période |
+| Cours, onglet Élèves | Qui gère le cours | Derniers travaux notés et signal |
+| Mon école, onglet Suivi | Équipe de l'établissement | Ses élèves à accompagner ; résultats par niveau et par matière |
+| `/admin/suivi` | Administration | Toute la plateforme, avec accès à la fiche |
+| `/admin/suivi` | Responsable pédagogique | Totaux sans nom ; groupes de moins de 5 élèves notés masqués |
+| Notes de l'élève | Élève | Ses progrès par matière, sans signal |
+
+L'activité d'un enseignant (séances, leçons, copies, délai de correction) est montrée à lui-même et à l'administration, sans classement entre enseignants.
 
 **Temps passé** : non mesuré pour les leçons. Il faudrait surveiller en continu des mineurs pour un chiffre peu fiable.
 Le suivi des vidéos reste sans nom hors de l'élève, comme l'annonce la page Confidentialité.
@@ -252,7 +264,8 @@ La page `/confidentialite` devra changer **avant** la mise en ligne des lots con
 
 - lot 2 : existence et durée du journal (fait) ;
 - lot 3 : historique des décisions sur les inscriptions, avec leur motif (fait) ;
-- lot 5 : espace parent (elle annonce aujourd'hui que les observations ne sont visibles que de l'établissement et de l'administration), alertes de difficulté.
+- lot 4 : signal « À accompagner » (fait) ;
+- lot 5 : espace parent (elle annonce aujourd'hui que les observations ne sont visibles que de l'établissement et de l'administration).
 
 La situation de la plateforme vis-à-vis de la loi sénégalaise 2008-12 (déclaration auprès de la CDP) est à vérifier avec un juriste ou la CDP.
 

@@ -3,6 +3,7 @@ import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { formatDate, fullName } from '../../lib/format';
 import type { PersonName, SchoolStaff } from '../../lib/types';
+import { SubjectProgress } from '../../components/crm/SubjectProgress';
 import { Badge, Button, Card, ErrorBox, Modal, Spinner, StatCard, useAction } from '../../components/ui';
 import { type SchoolStudent, type StudentGrade, type Status, STATUS, on20, fmt20 } from './shared';
 
@@ -20,7 +21,7 @@ export function FollowupModal({ st, student, grades, className, onClose }:
   const { data, error, loading, reload } = useLoad(async () => {
     const [marks, notes] = await Promise.all([
       supabase.from('attendance_marks').select('status, note, sheet:attendance_sheets(day, label)').eq('student_id', sid).then(must),
-      supabase.from('student_followups').select('id, kind, body, created_at, author:profiles(first_name,last_name)')
+      supabase.from('student_followups').select('id, kind, body, created_at, author:profiles!student_followups_author_id_fkey(first_name,last_name)')
         .eq('student_id', sid).order('created_at', { ascending: false }).then(must),
     ]);
     return {
@@ -65,8 +66,9 @@ export function FollowupModal({ st, student, grades, className, onClose }:
               <StatCard icon="event_busy" label="Absences" value={n('absent')} tone="clay" hint={`${n('excuse')} excusée(s)`} />
               <StatCard icon="alarm" label="Retards" value={n('retard')} tone="gold" />
             </div>
+            <Card title="Progression par matière"><SubjectProgress studentId={sid} /></Card>
             <div className="split">
-              <Card title="Notes par matière">
+              <Card title="Moyenne des devoirs par matière">
                 {subjects.length ? (
                   <ul className="list">{subjects.map((x) => (
                     <li key={x.name} className="list-row"><span><strong>{x.name}</strong> <span className="small muted">· {x.n} note(s)</span></span><strong>{fmt20(x.avg)}</strong></li>

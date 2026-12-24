@@ -5,6 +5,7 @@ import { useLoad } from '../../lib/hooks';
 import { fetchStudentWork } from '../../lib/queries';
 import { formatDate, score, timeAgo } from '../../lib/format';
 import { fr, on20 } from '../../lib/quiz';
+import { SubjectProgress } from '../../components/crm/SubjectProgress';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../lib/icons';
 import { Badge, Card, Empty, ErrorBox, PageHeader, Progress, Spinner } from '../../components/ui';
@@ -62,6 +63,8 @@ export function StudentGrades() {
   return (
     <>
       <PageHeader title="Notes & progression" subtitle="Suivez vos résultats et votre avancement dans chaque cours." />
+
+      <Card title="Mes progrès par matière"><SubjectProgress studentId={uid} own /></Card>
 
       <Card title="Progression par cours">
         {data.progress.length ? (

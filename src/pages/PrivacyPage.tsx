@@ -61,6 +61,9 @@ export function PrivacyPage() {
           <li><strong>Ses intervenants</strong> voient, pour leurs cours seulement : nom, devoirs rendus, notes, réponses aux quiz, progression et présences.</li>
           <li><strong>La direction de son établissement</strong> (s’il en a choisi un) voit sa fiche, ses notes, ses présences et rédige les observations.
             Ces observations ne sont visibles que de l’établissement et de l’administration.</li>
+          <li><strong>Un signal « À accompagner »</strong> est calculé quand la moyenne des cinq derniers travaux notés dans une matière passe sous 10/20,
+            à partir de trois travaux. Il est montré aux intervenants pour leurs cours, à la direction de l’établissement et à l’administration, pour qu’ils
+            proposent une aide. Il n’est pas enregistré, n’entraîne aucune décision automatique et disparaît quand les résultats remontent.</li>
           <li><strong>L’administration de Khoulé Éducation</strong> a accès à l’ensemble pour gérer la plateforme ; son compte est protégé
             par une vérification en deux étapes.</li>
           <li><strong>Vos favoris</strong> ne sont affichés qu’à vous. Votre page « Mon activité récente » est construite à partir de votre travail

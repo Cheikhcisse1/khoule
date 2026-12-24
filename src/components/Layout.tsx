@@ -38,6 +38,7 @@ const NAV: Record<Role, NavEntry[]> = {
     { to: '/intervenant/appel', label: 'Appel', short: 'Appel', icon: 'how_to_reg' },
     { to: '/intervenant/planning', label: 'Planning', icon: 'event_note' },
     { to: '/intervenant/corrections', label: 'Corrections', short: 'Copies', icon: 'task_alt' },
+    { to: '/intervenant/suivi', label: 'Suivi des élèves', icon: 'insights' },
     { to: '/assistant', label: 'Assistant IA', short: 'Assistant', icon: 'smart_toy' },
     { to: '/documents', label: 'Documents & annales', short: 'Documents', icon: 'upload_file', section: 'Ressources' },
     { to: '/videos', label: 'Cours vidéo', icon: 'movie' },
@@ -56,6 +57,7 @@ const NAV: Record<Role, NavEntry[]> = {
     { to: '/admin/annonces', label: 'Annonces', icon: 'campaign' },
     { to: '/messages', label: 'Messages', short: 'Messages', icon: 'chat' },
     { to: '/admin/cours', label: 'Tous les cours', short: 'Cours', icon: 'menu_book', section: 'Pédagogie' },
+    { to: '/admin/suivi', label: 'Suivi pédagogique', icon: 'insights' },
     { to: '/documents', label: 'Documents & annales', icon: 'upload_file' },
     { to: '/videos', label: 'Cours vidéo', icon: 'movie' },
     { to: '/favoris', label: 'Mes favoris', icon: 'star' },
@@ -71,7 +73,7 @@ const NAV: Record<Role, NavEntry[]> = {
 };
 
 // Outils d'enseignant masqués pour un responsable d'établissement (il gère tout depuis « Mon école »)
-const LEADER_HIDDEN = ['/intervenant', '/intervenant/cours', '/intervenant/appel', '/intervenant/planning', '/intervenant/corrections'];
+const LEADER_HIDDEN = ['/intervenant', '/intervenant/cours', '/intervenant/appel', '/intervenant/planning', '/intervenant/corrections', '/intervenant/suivi'];
 
 export function Layout() {
   const { profile, student, signOut } = useAuth();
