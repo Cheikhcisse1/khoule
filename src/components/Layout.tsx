@@ -49,7 +49,7 @@ const NAV: Record<Role, NavEntry[]> = {
   ],
   admin: [
     { to: '/admin', label: 'Tableau de bord', short: 'Accueil', icon: 'dashboard', end: true },
-    { to: '/admin/utilisateurs', label: 'Utilisateurs', short: 'Comptes', icon: 'group', section: 'Communauté' },
+    { to: '/admin/personnes', label: 'Personnes', short: 'Personnes', icon: 'group', section: 'Communauté' },
     { to: '/admin/ecoles', label: 'Établissements', icon: 'apartment' },
     { to: '/admin/affectations', label: 'Affectations', icon: 'assignment_ind' },
     { to: '/admin/annonces', label: 'Annonces', icon: 'campaign' },
@@ -63,6 +63,7 @@ const NAV: Record<Role, NavEntry[]> = {
     { to: '/calendrier', label: 'Calendrier', icon: 'calendar_month' },
     { to: '/questions', label: 'Questions', icon: 'help', section: 'Contrôle' },
     { to: '/admin/moderation', label: 'Modération', icon: 'shield' },
+    { to: '/admin/journal', label: 'Journal', icon: 'fact_check' },
     { to: '/assistant', label: 'Assistant IA', icon: 'smart_toy' },
     { to: '/recherche', label: 'Recherche', icon: 'search' },
   ],
@@ -145,7 +146,7 @@ export function Layout() {
         <header className="topbar">
           <form className="search" onSubmit={onSearch} role="search">
             <Icon name="search" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un cours, une matière, un intervenant…"
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={profile.role === 'admin' ? 'Rechercher une personne, un cours, un établissement…' : 'Rechercher un cours, une matière, un intervenant…'}
               aria-label="Rechercher" />
           </form>
           <NotificationBell userId={profile.id} />

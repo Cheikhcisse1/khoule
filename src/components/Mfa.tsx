@@ -44,8 +44,24 @@ export function MfaChallenge() {
   );
 }
 
+/** Première connexion d'un administrateur : la vérification en deux étapes s'active avant d'entrer. */
+export function MfaSetup() {
+  const { signOut } = useAuth();
+  return (
+    <AuthShell wide title="Protégez votre compte"
+      subtitle="La vérification en deux étapes est obligatoire pour les administrateurs : ce compte donne accès aux données des élèves.">
+      <div className="stack">
+        <MfaSettings />
+        <button type="button" className="link center" onClick={() => void signOut()}>Se déconnecter</button>
+      </div>
+    </AuthShell>
+  );
+}
+
 /** Activation / désactivation de la vérification en deux étapes depuis « Mon profil ». */
 export function MfaSettings() {
+  const { profile, refresh } = useAuth();
+  const admin = profile?.role === 'admin';
   const { data, loading, reload } = useLoad(async () => {
     const { data, error } = await supabase.auth.mfa.listFactors();
     if (error) throw new Error(translateError(error.message));
@@ -80,6 +96,10 @@ export function MfaSettings() {
   const disable = (id: string) => run(async () => {
     const { error } = await supabase.auth.mfa.unenroll({ factorId: id });
     if (error) throw new Error(translateError(error.message));
+    if (admin) {
+      await supabase.auth.refreshSession();   // la session en cours croit encore la vérification active
+      await refresh();
+    }
     await reload();
   }, 'Vérification en deux étapes désactivée.');
 
@@ -88,8 +108,10 @@ export function MfaSettings() {
       <div className="stack">
         <p><Badge tone="success">✓ Activée</Badge> À chaque connexion, un code de votre application d’authentification vous sera demandé.</p>
         <div>
-          <ConfirmButton variant="ghost" message="Désactiver la vérification en deux étapes ? Votre compte sera moins protégé."
-            onConfirm={() => void disable(verified[0].id)}>Désactiver</ConfirmButton>
+          <ConfirmButton variant="ghost" message={admin
+            ? 'Changer de téléphone ? La vérification actuelle sera retirée et vous devrez en activer une nouvelle tout de suite.'
+            : 'Désactiver la vérification en deux étapes ? Votre compte sera moins protégé.'}
+            onConfirm={() => void disable(verified[0].id)}>{admin ? 'Changer de téléphone' : 'Désactiver'}</ConfirmButton>
         </div>
       </div>
     );
@@ -119,7 +141,7 @@ export function MfaSettings() {
   return (
     <div className="stack">
       <p>Protégez votre compte : même si quelqu’un obtient votre mot de passe, il ne pourra pas se connecter sans le code
-        à 6 chiffres de votre téléphone. <b>Fortement recommandé pour les administrateurs.</b></p>
+        à 6 chiffres de votre téléphone. {admin && <b>Obligatoire pour les administrateurs.</b>}</p>
       <div><Button onClick={() => void start()} loading={busy}><Icon name="lock" /> Activer la vérification en deux étapes</Button></div>
     </div>
   );

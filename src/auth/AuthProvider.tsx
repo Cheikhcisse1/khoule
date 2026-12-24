@@ -11,6 +11,8 @@ interface AuthState {
   loading: boolean;
   /** Vérification en deux étapes activée mais code pas encore saisi pour cette session */
   mfaRequired: boolean;
+  /** Administrateur qui n'a pas encore activé la vérification en deux étapes (obligatoire pour ce rôle) */
+  mfaMissing: boolean;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -23,6 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [student, setStudent] = useState<Student | null>(null);
   const [instructor, setInstructor] = useState<Instructor | null>(null);
   const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaMissing, setMfaMissing] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const loadProfile = useCallback(async (s: Session | null) => {
@@ -31,12 +34,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStudent(null);
       setInstructor(null);
       setMfaRequired(false);
+      setMfaMissing(false);
       return;
     }
     const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    setMfaRequired(Boolean(aal && aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2'));
+    const codeAsked = Boolean(aal && aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2');
+    setMfaRequired(codeAsked);
     const uid = s.user.id;
     const { data: p } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+    let missing = false;
+    if (p?.role === 'admin' && aal?.nextLevel !== 'aal2') {
+      // La session peut dater d'avant l'activation faite sur un autre appareil : on demande au serveur.
+      // Sans réponse (réseau coupé), on ne conclut rien.
+      const { data: factors } = await supabase.auth.mfa.listFactors();
+      const enrolled = factors?.all.some((f) => f.status === 'verified');
+      missing = Boolean(factors && !enrolled);
+      if (enrolled) setMfaRequired(true);
+    }
+    setMfaMissing(missing);
     setProfile(p as Profile | null);
     if (p?.role === 'student') {
       const { data } = await supabase.from('students').select('*').eq('profile_id', uid).maybeSingle();
@@ -84,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadProfile]);
 
   return (
-    <AuthContext.Provider value={{ session, profile, student, instructor, loading, mfaRequired, refresh, signOut }}>
+    <AuthContext.Provider value={{ session, profile, student, instructor, loading, mfaRequired, mfaMissing, refresh, signOut }}>
       {children}
     </AuthContext.Provider>
   );

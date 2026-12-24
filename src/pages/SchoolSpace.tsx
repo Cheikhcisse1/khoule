@@ -7,6 +7,7 @@ import { fullName } from '../lib/format';
 import { KIND_CYCLES, SCHOOL_KINDS, STAFF_TITLES, covers, isHigher, useMySchools } from '../lib/schools';
 import type { Course, SchoolProgram, SchoolStaff } from '../lib/types';
 import { ReportCardsButton } from '../components/ReportCards';
+import { JournalList } from '../components/crm/JournalList';
 import { Button, Card, Empty, ErrorBox, PageHeader, Spinner, StatCard, Tabs, type TabItem } from '../components/ui';
 import { AdminPanel } from './school/AdminPanel';
 import { CoursesPanel } from './school/CoursesPanel';
@@ -19,7 +20,7 @@ import { StudentsPanel } from './school/StudentsPanel';
 import { TeamPanel } from './school/TeamPanel';
 import type { SchoolStudent } from './school/shared';
 
-type Tab = 'dash' | 'students' | 'programs' | 'courses' | 'planning' | 'roll' | 'grades' | 'admin' | 'news' | 'team';
+type Tab = 'dash' | 'students' | 'programs' | 'courses' | 'planning' | 'roll' | 'grades' | 'admin' | 'news' | 'team' | 'journal';
 interface GradeRow { student_id: string; score: number; max_score: number; course: { title: string; subject: { name: string } | null } | null; assignment: { exercise: { title: string } | null } | null }
 
 /**
@@ -61,7 +62,7 @@ export function SchoolSpace() {
     { id: 'grades', icon: 'insights', label: 'Notes' },
     { id: 'admin', icon: 'folder_open', label: 'Administratif' },
     { id: 'news', icon: 'campaign', label: 'Annonces' },
-    ...(director ? [{ id: 'team', icon: 'badge', label: 'Équipe' }] satisfies TabItem<Tab>[] : []),
+    ...(director ? [{ id: 'team', icon: 'badge', label: 'Équipe' }, { id: 'journal', icon: 'fact_check', label: 'Journal' }] satisfies TabItem<Tab>[] : []),
   ];
 
   return (
@@ -205,6 +206,15 @@ function SchoolPanels({ st, tab, setTab, uid }: { st: SchoolStaff; tab: Tab; set
           </div>
         ) : <Empty icon="insights" title="Aucun élève validé" />}
         <p className="small muted">Notes de tous les cours suivis par vos élèves (cours de l’école et cours communautaires).</p>
+      </Card>
+    );
+  }
+
+  if (tab === 'journal') {
+    return (
+      <Card title="Journal de l’établissement">
+        <p className="small muted" style={{ marginTop: 0 }}>Rôles, statuts, équipe, notes modifiées, responsables légaux et fiches ouvertes par l’administration. Conservé 24 mois.</p>
+        <JournalList filters={{ school_id: st.school_id }} />
       </Card>
     );
   }

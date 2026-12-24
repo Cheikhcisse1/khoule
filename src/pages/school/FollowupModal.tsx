@@ -7,7 +7,7 @@ import { Badge, Button, Card, ErrorBox, Modal, Spinner, StatCard, useAction } fr
 import { type SchoolStudent, type StudentGrade, type Status, STATUS, on20, fmt20 } from './shared';
 
 // Suivi de l'élève : notes, assiduité, observations de l'équipe
-const FOLLOW_KINDS: Record<string, { label: string; tone: 'info' | 'success' | 'danger' | 'warning' }> = {
+export const FOLLOW_KINDS: Record<string, { label: string; tone: 'info' | 'success' | 'danger' | 'warning' }> = {
   observation: { label: 'Observation', tone: 'info' },
   encouragement: { label: 'Encouragement', tone: 'success' },
   avertissement: { label: 'Avertissement', tone: 'danger' },

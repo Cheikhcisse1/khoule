@@ -76,7 +76,7 @@ export function ProfilePage() {
       <Card title="Mes données">
         <p className="small">
           Vos données sont utilisées uniquement pour l’accompagnement scolaire au sein de Khoulé Éducation.
-          Les coordonnées des élèves et de leurs parents ne sont visibles que par l’administration et les intervenants de leurs cours.
+          Les coordonnées des élèves et de leurs parents ne sont visibles que par l’administration et, s’ils en ont choisi un, par la direction de leur établissement.
           Pour demander la suppression de votre compte, écrivez à l’administration via la messagerie.
         </p>
       </Card>
