@@ -1,5 +1,10 @@
 # Changements
 
+## Décembre 2026 — corrections
+
+- Un onglet resté ouvert pendant une mise à jour du site ne devient plus blanc : la page se recharge seule, une fois.
+- Une page qui ne peut pas s'afficher montre un message et un bouton pour recharger.
+
 ## Décembre 2026 — CRM intégré
 
 **Lots 5 et 6 — parents, automatisations, usage de l'IA** (migrations 36 et 37)
