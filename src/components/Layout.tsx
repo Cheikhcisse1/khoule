@@ -18,6 +18,10 @@ interface NavEntry { to: string; label: string; icon: IconName; short?: string; 
 
 // Menus courts et groupés : l'essentiel d'abord, puis Ressources et Échanges (repère : Google Classroom)
 const NAV: Record<Role, NavEntry[]> = {
+  parent: [
+    { to: '/parent', label: 'Mes enfants', short: 'Enfants', icon: 'group', end: true },
+    { to: '/annonces', label: 'Annonces', short: 'Annonces', icon: 'campaign' },
+  ],
   student: [
     { to: '/eleve', label: 'Accueil', short: 'Accueil', icon: 'home', end: true },
     { to: '/eleve/cours', label: 'Mes cours', short: 'Cours', icon: 'menu_book' },
@@ -67,6 +71,8 @@ const NAV: Record<Role, NavEntry[]> = {
     { to: '/questions', label: 'Questions', icon: 'help', section: 'Contrôle' },
     { to: '/admin/moderation', label: 'Modération', icon: 'shield' },
     { to: '/admin/journal', label: 'Journal', icon: 'fact_check' },
+    { to: '/admin/automatisations', label: 'Automatisations', icon: 'bolt' },
+    { to: '/admin/ia', label: 'Usage de l’IA', icon: 'lightbulb' },
     { to: '/assistant', label: 'Assistant IA', icon: 'smart_toy' },
     { to: '/recherche', label: 'Recherche', icon: 'search' },
   ],
@@ -147,11 +153,11 @@ export function Layout() {
 
       <div className="main">
         <header className="topbar">
-          <form className="search" onSubmit={onSearch} role="search">
+          {profile.role === 'parent' ? <span className="search-none" /> : <form className="search" onSubmit={onSearch} role="search">
             <Icon name="search" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={profile.role === 'admin' ? 'Rechercher une personne, un cours, un établissement…' : 'Rechercher un cours, une matière, un intervenant…'}
               aria-label="Rechercher" />
-          </form>
+          </form>}
           <NotificationBell userId={profile.id} />
           <Link to="/profil" className="user-chip">
             <Avatar person={profile} size={34} />

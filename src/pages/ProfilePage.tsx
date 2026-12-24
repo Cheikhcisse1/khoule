@@ -7,6 +7,7 @@ import { roleLabel, useMySchools } from '../lib/schools';
 import { useRefData } from '../lib/hooks';
 import { Avatar, Badge, Button, Card, Field, PageHeader, useAction } from '../components/ui';
 import { IdentityForm, InstructorProfileForm, StudentProfileForm } from '../components/ProfileForms';
+import { FamilyLinks } from '../components/crm/FamilyLinks';
 import { AvailabilityEditor } from '../components/Availability';
 import { MfaSettings } from '../components/Mfa';
 import { checkPassword } from '../lib/password';
@@ -54,6 +55,7 @@ export function ProfilePage() {
       </Card>
       <Card title="Identité"><IdentityForm /></Card>
       {profile.role === 'student' && <Card title="Scolarité et parent / tuteur"><StudentProfileForm /></Card>}
+      {profile.role === 'student' && <Card title="Qui suit ma scolarité"><FamilyLinks studentId={profile.id} /></Card>}
       {profile.role === 'instructor' && <Card title="Profil d’intervenant"><InstructorProfileForm /></Card>}
       {(profile.role === 'instructor' || profile.role === 'admin') && (
         <section id="disponibilites">
@@ -76,8 +78,9 @@ export function ProfilePage() {
       <Card title="Mes données">
         <p className="small">
           Vos données sont utilisées uniquement pour l’accompagnement scolaire au sein de Khoulé Éducation.
-          Les coordonnées des élèves et de leurs parents ne sont visibles que par l’administration et, s’ils en ont choisi un, par la direction de leur établissement.
-          Pour demander la suppression de votre compte, écrivez à l’administration via la messagerie.
+          Les coordonnées des élèves et de leurs parents ne sont visibles que par l’administration et, s’ils en ont choisi un, par la direction de leur établissement.{' '}
+          {profile.role === 'parent' ? 'Pour demander la suppression de votre compte, adressez-vous à l’établissement de votre enfant ou à l’administration (contacts en bas de la page d’accueil).'
+            : 'Pour demander la suppression de votre compte, écrivez à l’administration via la messagerie.'}
         </p>
       </Card>
     </div>

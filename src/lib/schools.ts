@@ -67,5 +67,5 @@ export function roleLabel(role: string, opts: { staff?: SchoolStaff[] | null; hi
   const st = opts.staff?.[0];
   if (st) return `${STAFF_TITLES[st.title] ?? 'Responsable'}${st.school?.name ? ` · ${st.school.name}` : ''}`;
   if (role === 'student') return opts.higherEd ? 'Étudiant' : 'Élève';
-  return role === 'admin' ? 'Administrateur' : 'Intervenant';
+  return role === 'admin' ? 'Administrateur' : role === 'parent' ? 'Parent' : 'Intervenant';
 }

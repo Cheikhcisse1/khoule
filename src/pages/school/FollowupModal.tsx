@@ -3,6 +3,8 @@ import { must, supabase } from '../../lib/supabase';
 import { useLoad } from '../../lib/hooks';
 import { formatDate, fullName } from '../../lib/format';
 import type { PersonName, SchoolStaff } from '../../lib/types';
+import { shareFollowup } from '../../lib/family';
+import { FamilyLinks } from '../../components/crm/FamilyLinks';
 import { SubjectProgress } from '../../components/crm/SubjectProgress';
 import { Badge, Button, Card, ErrorBox, Modal, Spinner, StatCard, useAction } from '../../components/ui';
 import { type SchoolStudent, type StudentGrade, type Status, STATUS, on20, fmt20 } from './shared';
@@ -21,15 +23,15 @@ export function FollowupModal({ st, student, grades, className, onClose }:
   const { data, error, loading, reload } = useLoad(async () => {
     const [marks, notes] = await Promise.all([
       supabase.from('attendance_marks').select('status, note, sheet:attendance_sheets(day, label)').eq('student_id', sid).then(must),
-      supabase.from('student_followups').select('id, kind, body, created_at, author:profiles!student_followups_author_id_fkey(first_name,last_name)')
+      supabase.from('student_followups').select('id, kind, body, created_at, shared_with_parent, author:profiles!student_followups_author_id_fkey(first_name,last_name)')
         .eq('student_id', sid).order('created_at', { ascending: false }).then(must),
     ]);
     return {
       marks: marks as unknown as { status: Status; note: string | null; sheet: { day: string; label: string } | null }[],
-      notes: notes as unknown as { id: string; kind: string; body: string; created_at: string; author: PersonName | null }[],
+      notes: notes as unknown as { id: string; kind: string; body: string; created_at: string; shared_with_parent: boolean; author: PersonName | null }[],
     };
   }, [sid]);
-  const [f, setF] = useState({ kind: 'observation', body: '' });
+  const [f, setF] = useState({ kind: 'observation', body: '', shared: false });
   const { busy, run } = useAction();
 
   const mine = grades.filter((g) => g.student_id === sid);
@@ -45,8 +47,8 @@ export function FollowupModal({ st, student, grades, className, onClose }:
   const add = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      must(await supabase.from('student_followups').insert({ school_id: st.school_id, student_id: sid, kind: f.kind, body: f.body.trim() }));
-      setF({ kind: 'observation', body: '' });
+      must(await supabase.from('student_followups').insert({ school_id: st.school_id, student_id: sid, kind: f.kind, body: f.body.trim(), shared_with_parent: f.shared }));
+      setF({ kind: 'observation', body: '', shared: false });
       await reload();
     }, 'Note de suivi ajoutée.');
   };
@@ -55,7 +57,7 @@ export function FollowupModal({ st, student, grades, className, onClose }:
     <Modal open onClose={onClose} title={`Suivi de ${fullName(student.profile)}`} wide>
       <p className="muted">{className}{student.birth_year ? ` · né(e) en ${student.birth_year}` : ''}
         {student.guardian_name ? ` · tuteur : ${student.guardian_name}${student.guardian_phone ? ` (${student.guardian_phone})` : ''}` : ''}</p>
-      {loading ? <Spinner /> : error || !data ? <ErrorBox error={error ?? ''} onRetry={reload} /> : (() => {
+      {loading && !data ? <Spinner /> : error || !data ? <ErrorBox error={error ?? ''} onRetry={reload} /> : (() => {
         const n = (k: Status) => data.marks.filter((m) => m.status === k).length;
         const rate = data.marks.length ? Math.round(((n('present') + n('retard')) / data.marks.length) * 100) : null;
         return (
@@ -85,7 +87,8 @@ export function FollowupModal({ st, student, grades, className, onClose }:
                 ) : <p className="muted">Aucune absence ni retard. 👏</p>}
               </Card>
             </div>
-            <Card title="Observations de l’équipe" actions={<span className="small muted">Visibles uniquement par la direction</span>}>
+            <Card title="Parents"><FamilyLinks studentId={sid} manage /></Card>
+            <Card title="Observations de l’équipe" actions={<span className="small muted">Privées, sauf si vous les partagez</span>}>
               <form className="inline-form" onSubmit={add}>
                 <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} aria-label="Type">
                   {Object.entries(FOLLOW_KINDS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
@@ -94,12 +97,14 @@ export function FollowupModal({ st, student, grades, className, onClose }:
                   placeholder="Ex. : progrès nets en mathématiques, à encourager" aria-label="Observation" />
                 <Button type="submit" loading={busy}>Ajouter</Button>
               </form>
+              <label className="check"><input type="checkbox" checked={f.shared} onChange={(e) => setF({ ...f, shared: e.target.checked })} /><span>Partager avec les parents reliés</span></label>
               {data.notes.length ? (
                 <ul className="list" style={{ marginTop: '.75rem' }}>{data.notes.map((x) => (
                   <li key={x.id}>
                     <Badge tone={FOLLOW_KINDS[x.kind]?.tone ?? 'info'}>{FOLLOW_KINDS[x.kind]?.label ?? x.kind}</Badge>{' '}
                     <span className="small muted">{formatDate(x.created_at)} · {fullName(x.author)}</span>
                     <p style={{ margin: '.25rem 0 0' }}>{x.body}</p>
+                    <label className="check small"><input type="checkbox" checked={x.shared_with_parent} disabled={busy} onChange={(e) => void run(async () => { await shareFollowup(x.id, !x.shared_with_parent); await reload(); }, e.target.checked ? 'Partagée : les parents reliés sont prévenus.' : 'Cette observation n’est plus partagée.')} /><span>Partagée avec les parents</span></label>
                   </li>
                 ))}</ul>
               ) : <p className="muted small">Aucune observation.</p>}

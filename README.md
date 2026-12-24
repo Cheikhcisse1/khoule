@@ -6,7 +6,14 @@ intervenants originaires de Khoulé.
 
 **Stack** : React 18 + TypeScript + Vite (frontend) · Supabase (Auth, PostgreSQL + RLS, Storage, Realtime, Edge Function).
 
-> Architecture détaillée et modèle de données : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+| Document | Pour quoi |
+|---|---|
+| [INSTALLATION](docs/INSTALLATION.md) | Lancer le projet, créer la base et le premier administrateur |
+| [DEPLOYMENT](docs/DEPLOYMENT.md) | Mettre en ligne, revenir en arrière, sauvegarder |
+| [SECURITY](docs/SECURITY.md) | Protections, données des mineurs, signaler une faille |
+| [ARCHITECTURE](docs/ARCHITECTURE.md), [ARCHITECTURE_CRM](docs/ARCHITECTURE_CRM.md) | Organisation du code, rôles et droits, modules du CRM |
+| [DATABASE_SCHEMA](docs/DATABASE_SCHEMA.md) | Tables et fonctions du CRM |
+| [CHANGELOG](docs/CHANGELOG.md), [ROADMAP](docs/ROADMAP.md) | Ce qui a changé, ce qui peut suivre |
 
 ---
 
@@ -16,123 +23,34 @@ intervenants originaires de Khoulé.
 |---|---|
 | **Élève** | Inscription (classe, établissement, parent/tuteur + consentement) · catalogue des cours de sa classe · inscription aux cours · leçons (texte, vidéo) et suivi « leçon terminée » · supports téléchargeables · exercices · dépôt de devoirs (texte, PDF, photos, documents) · corrections et notes · quiz corrigés automatiquement (QCM, vrai/faux, réponse courte) · progression, résultats et activité récente · questions aux intervenants · discussion de cours · messages privés aux intervenants · calendrier · notifications temps réel · annonces |
 | **Intervenant** | Candidature + profil (niveau d'études, spécialité, expérience, matières et classes souhaitées) · création/publication de cours sur ses affectations · leçons, supports (PDF, images, vidéos, liens) · exercices/évaluations, devoirs avec date limite · séances datées (salle, lien visio, bouton « Créer un lien Jitsi ») et créneaux récurrents sur toute la semaine (selon ses disponibilités déclarées) avec génération automatique des séances · quiz : création, brouillon proposé par l'IA à relire, publication, réussite par question et par élève · correction et notation · réponses aux questions et modération de ses cours · suivi de la progression de chaque élève · statistiques de ses cours · messagerie |
-| **Administrateur** | Tableau de bord statistique · validation/refus des candidatures · gestion des comptes (suspension, réactivation, suppression, promotion admin), fiches élèves avec tuteur · classes, matières et programme par niveau · affectation des intervenants · gestion de tous les cours · annonces ciblées (tous, élèves, intervenants, une classe) · modération (signalements des utilisateurs, questions, réponses, discussions) |
+| **Parent** | Compte relié à l'élève par un code de l'établissement ou de l'administration · notes, moyennes par matière, devoirs à rendre, présences, prochaines séances, observations partagées · accord donné ou retiré en ligne · annonces |
+| **Établissement** | Équipe, classes, validation des élèves, appel, bulletins, suivi et observations, codes pour les parents, annonces |
+| **Administrateur** | CRM : personnes et fiches, inscriptions, années et classes, suivi pédagogique, automatisations, usage de l'IA, journal · Tableau de bord statistique · validation/refus des candidatures · gestion des comptes (suspension, réactivation, suppression, promotion admin), fiches élèves avec tuteur · classes, matières et programme par niveau · affectation des intervenants · gestion de tous les cours · annonces ciblées (tous, élèves, intervenants, une classe) · modération (signalements des utilisateurs, questions, réponses, discussions) |
 | **Tous** | Favoris privés · signalement d'un contenu · Recherche globale (cours, matières, intervenants) · calendrier mensuel · notifications · profil, mot de passe |
 
 ## 2. Arborescence
 
 ```
 supabase/
-  migrations/      5 scripts SQL (schéma, triggers, RLS, storage + RPC + realtime, garde-fous Q&R)
+  migrations/      scripts SQL numérotés, à appliquer dans l'ordre ; inverses/ : le retour arrière des migrations du CRM
   seed.sql         13 classes (CI → Terminale), 11 matières, programme par niveau
-  functions/admin-delete-user/   Edge Function de suppression de compte (clé service côté serveur)
+  functions/       Edge Functions : suppression de compte, création d'équipe, IA, YouTube (secrets côté serveur)
   tests/           tests de sécurité RLS exécutables (Docker)
 src/
   auth/            contexte de session + garde de routes par rôle
   components/      UI partagée, mise en page, panneaux de cours
   lib/             client Supabase, types, requêtes, stockage, formatage
-  pages/           pages communes, student/, instructor/, admin/
-docs/ARCHITECTURE.md
-```
-
-## État du déploiement (31/10/2026)
-
-- **Site en ligne** : https://khoule-education.vercel.app/ — hébergé sur Vercel (projet « khoule-tdat »), redéployé automatiquement
-  à chaque `git push` sur `main`. Les variables `VITE_SUPABASE_URL` et
-  `VITE_SUPABASE_ANON_KEY` sont réglées dans Vercel → Settings → Environment Variables.
-
-- Projet Supabase **khoule-education** (`shgtnhypsernnsiwitqa`, région Paris) : 8 migrations appliquées,
-  référentiel chargé, Edge Function `admin-delete-user` déployée. `.env.local` est déjà rempli.
-- Parcours vérifié de bout en bout : validation et affectation d'un intervenant, création et publication d'un cours,
-  leçon, support PDF, devoir, séance avec lien Jitsi, inscription d'un élève, dépôt de copie avec fichier,
-  correction et note, question/réponse, discussion, notifications, progression.
-
-**Sans Node.js installé**, lancer l'application avec Docker :
-```bash
-docker run --rm -it -p 5173:5173 -e CHOKIDAR_USEPOLLING=true -v "${PWD}:/app" -w /app node:22-alpine sh -c "npm install && npx vite --host 0.0.0.0"
+  pages/           pages communes, student/, instructor/, school/, parent/, admin/
+docs/              documentation (tableau ci-dessus)
 ```
 
 ## 3. Installation
 
-### Prérequis
-- Node.js 20+ (ou Docker)
-- Un projet Supabase (gratuit : https://supabase.com) — ou la CLI Supabase pour un environnement local
+Voir [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
-### 3.1 Créer la base de données
+## 4. Déploiement
 
-**Option A — Tableau de bord Supabase (le plus simple)**
-1. Créez un projet sur supabase.com (région la plus proche : `eu-west`).
-2. *SQL Editor* → exécutez **dans l'ordre** le contenu de :
-   `supabase/migrations/20261031000001_schema.sql` → `…02_functions_triggers.sql` → `…03_rls.sql` →
-   `…04_storage_rpc_realtime.sql` → `…05_qa_guards.sql`, puis `supabase/seed.sql`.
-
-**Option B — CLI Supabase**
-```bash
-npx supabase login
-```
-```bash
-npx supabase link --project-ref <votre-ref>
-```
-```bash
-npx supabase db push
-```
-```bash
-npx supabase db execute --file supabase/seed.sql
-```
-(en local : `npx supabase start` puis `npx supabase db reset` applique migrations et seed.)
-
-### 3.2 Configurer l'authentification
-Dans *Authentication → URL Configuration* :
-- **Site URL** : l'URL de production (ex. `https://khoule-education.vercel.app`)
-- **Redirect URLs** : ajoutez `http://localhost:5173/**` et `https://<votre-domaine>/**`
-
-Dans *Authentication → Providers → Email* : laissez « Confirm email » activé (recommandé).
-Personnalisez les modèles d'e-mails en français dans *Authentication → Email Templates*.
-
-### 3.3 Lancer le frontend
-```bash
-cp .env.example .env.local
-```
-Renseignez `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` (*Project Settings → API*), puis :
-```bash
-npm install
-```
-```bash
-npm run dev
-```
-L'application est sur http://localhost:5173.
-
-> ⚠️ N'utilisez **jamais** la clé `service_role` dans `.env.local` ni dans le frontend.
-
-### 3.4 Créer le premier administrateur
-L'inscription publique ne crée que des élèves ou des intervenants (impossible de s'auto-déclarer admin).
-1. Inscrivez-vous normalement sur la plateforme (n'importe quel profil).
-2. Dans le *SQL Editor* :
-```sql
-update public.profiles set role = 'admin', status = 'active'
-where id = (select id from auth.users where email = 'votre-email@exemple.com');
-```
-Ensuite, l'admin peut promouvoir d'autres administrateurs depuis *Utilisateurs → fiche → Promouvoir*.
-
-### 3.5 Déployer l'Edge Function (suppression de comptes)
-```bash
-npx supabase functions deploy admin-delete-user
-```
-Les variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY` sont fournies
-automatiquement par Supabase. Sans cette fonction, l'admin peut toujours **suspendre** un compte.
-
-## 4. Déploiement du frontend
-
-Le frontend est une application statique (`npm run build` → dossier `dist/`).
-
-**Vercel** : importez le dépôt, framework « Vite », ajoutez les deux variables `VITE_SUPABASE_*`.
-Ajoutez un fichier `vercel.json` pour les routes de l'application :
-```json
-{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
-```
-**Netlify** : build `npm run build`, publish `dist`, et un fichier `public/_redirects` contenant `/* /index.html 200`.
-
-Pensez à ajouter l'URL de production dans les *Redirect URLs* de Supabase.
+Site en ligne : https://khoule-education.vercel.app, publié par Vercel à chaque fusion dans `main`. Voir [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## 5. Parcours de démarrage
 
@@ -231,6 +149,7 @@ Pensez à ajouter l'URL de production dans les *Redirect URLs* de Supabase.
   quotas réservés au serveur, purge planifiée) ;
 - `supabase/tests/rls_test_rag.sql` : passages de documents visibles seulement si le contenu d'origine l'est (leçon
   publiée, élève inscrit, classe du document), recherche filtrée, écritures réservées au serveur, index tenu à jour ;
+- `supabase/tests/rls_test_x_crm_*.sql` : le CRM, un fichier par lot (rôles, journal, inscriptions, classes, suivi, parents, automatisations) ;
 - `supabase/tests/rls_test_p2.sql` : bonnes réponses d'un quiz jamais lisibles par l'élève, correction et nombre de tentatives
   contrôlés par la base, résultats réservés à l'intervenant du cours, favoris privés, signalements lus par l'administration seulement.
 
@@ -246,7 +165,7 @@ chaque pull request : types et build du frontend, `npm audit` (vulnérabilités 
 une branche, ouvrir une pull request, et rendre la CI obligatoire sur `main` (GitHub → Settings → Branches).
 **Vérification du frontend** :
 ```bash
-npm run typecheck
+npm test
 ```
 
 Nouvelle icône : l'ajouter dans `src/lib/icons.ts`, puis lancer `npm run polices` (la police est servie par le site).
@@ -255,8 +174,4 @@ npm run build
 ```
 
 ## 8. Évolutions possibles
-- Présences aux séances (feuille d'appel) et bulletins PDF par trimestre.
-- Notifications SMS / WhatsApp aux parents (Edge Function + fournisseur SMS).
-- Compte parent dédié pour suivre plusieurs enfants.
-- Mode hors ligne (PWA) pour les zones à faible connexion.
-- Traduction de l'interface en wolof.
+Voir [docs/ROADMAP.md](docs/ROADMAP.md).

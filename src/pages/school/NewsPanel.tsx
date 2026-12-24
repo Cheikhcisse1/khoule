@@ -40,6 +40,7 @@ export function NewsPanel({ st, myClasses, uid }: { st: SchoolStaff; myClasses: 
               <select value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value })}>
                 {director && <option value="all">Tout l’établissement</option>}
                 {director && <option value="students">Élèves de l’établissement</option>}
+                {director && <option value="parents">Parents des élèves</option>}
                 <option value="class">Une classe</option>
               </select>
             </Field>

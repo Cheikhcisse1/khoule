@@ -149,7 +149,7 @@ export function People() {
             <div className="table-wrap">
               <table className="table">
                 <thead><tr>
-                  <th>Nom</th><th>{learners ? (f.kind === 'etudiants' ? 'Niveau' : 'Classe') : f.kind === 'staff' ? 'Fonction' : 'Profil'}</th>
+                  <th>Nom</th><th>{learners ? (f.kind === 'etudiants' ? 'Niveau' : 'Classe') : f.kind === 'staff' ? 'Fonction' : f.kind === 'parents' ? 'Enfants' : 'Profil'}</th>
                   {learners && <th>Établissement</th>}<th>Statut</th><th>Inscrit le</th><th><span className="sr-only">Actions</span></th>
                 </tr></thead>
                 <tbody>
@@ -162,6 +162,7 @@ export function People() {
                         <td>{learners ? classCode(u.class_id)
                           : instructors ? `${INSTRUCTOR_TYPES[u.instructor_type ?? 'autre']} · ${u.specialty ?? ''}`
                           : f.kind === 'staff' ? u.titles?.map((s) => `${STAFF_TITLES[s.title] ?? 'Responsable'} · ${s.school}`).join(' ; ')
+                          : f.kind === 'parents' ? u.children || <span className="muted">Aucun enfant relié</span>
                           : u.level ? LEVEL_LABEL[u.level] : ROLE_LABEL[u.role]}</td>
                         {learners && <td className="small">{u.school ?? '—'}</td>}
                         <td><StatusBadge status={u.status} review={u.review_state} /></td>
@@ -170,7 +171,7 @@ export function People() {
                           {instructors && <Link className="btn btn-ghost" to={`/admin/affectations?intervenant=${u.id}`}>Affecter</Link>}
                           {u.role === 'student' && u.status === 'pending' && <Button onClick={() => void decide(u, 'approved')}>✓ Valider</Button>}
                           <Button variant="secondary" onClick={() => setEditing(u.id)}><Icon name="edit" /> Modifier</Button>
-                          {!mine && <Link className="btn btn-ghost" to={`/messages?avec=${u.id}`} aria-label={`Écrire à ${fullName(u)}`} title="Écrire un message"><Icon name="chat" /></Link>}
+                          {!mine && u.role !== 'parent' && <Link className="btn btn-ghost" to={`/messages?avec=${u.id}`} aria-label={`Écrire à ${fullName(u)}`} title="Écrire un message"><Icon name="chat" /></Link>}
                           {!mine && !locked && u.level !== 'super_admin' && <>
                             {u.status === 'suspended'
                               ? <Button variant="secondary" onClick={() => void decide(u, 'reactivated')}>Réactiver</Button>

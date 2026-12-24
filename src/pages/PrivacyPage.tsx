@@ -4,6 +4,7 @@ import { Logo } from '../components/Logo';
 
 // Politique de confidentialité : chaque phrase décrit ce que fait réellement la plateforme
 // (règles d'accès RLS, Edge Functions, durées de conservation). À tenir à jour à chaque évolution.
+// Si le sens change, changer aussi PRIVACY_VERSION (lib/family.ts) : elle est enregistrée avec l'accord des parents.
 const UPDATED = '24 décembre 2026';
 
 export function PrivacyPage() {
@@ -29,7 +30,8 @@ export function PrivacyPage() {
 
         <h2>1. Les données que nous utilisons</h2>
         <ul>
-          <li><strong>Compte</strong> : prénom, nom, adresse e-mail, rôle (élève, étudiant, intervenant, responsable d’établissement, administration).</li>
+          <li><strong>Compte</strong> : prénom, nom, adresse e-mail, rôle (élève, étudiant, parent, intervenant, responsable d’établissement, administration).</li>
+          <li><strong>Parent</strong> : l’enfant ou les enfants auxquels il est relié, son lien avec eux et l’accord qu’il donne ou retire dans son espace.</li>
           <li><strong>Élève</strong> : classe ou filière, établissement s’il en a choisi un, année de naissance et téléphone (facultatifs),
             nom, lien, téléphone et e-mail du parent ou tuteur, accord du parent (avec sa date).</li>
           <li><strong>Intervenant</strong> : niveau d’études, spécialité, expérience, téléphone.</li>
@@ -50,6 +52,8 @@ export function PrivacyPage() {
         <ul>
           <li>Chaque compte élève est vérifié et validé par l’administration ou par la direction de son établissement avant d’accéder aux cours.</li>
           <li>L’accord du parent ou du tuteur est demandé à l’inscription et enregistré avec sa date.</li>
+          <li>Un compte de parent n’est relié à un élève qu’avec un code remis par l’établissement ou l’administration, valable 7 jours et une seule fois.
+            Un élève majeur ou un étudiant du supérieur doit en plus accepter, et peut arrêter ce suivi quand il veut.</li>
           <li>Un élève ne peut pas écrire en privé à un autre élève : la messagerie privée relie l’élève à ses intervenants et à l’administration.</li>
           <li>Les intervenants voient le nom de leurs élèves et leur travail, mais <strong>pas</strong> leur téléphone, leur année de naissance
             ni les coordonnées de leurs parents.</li>
@@ -60,12 +64,18 @@ export function PrivacyPage() {
           <li><strong>L’élève</strong> voit ses propres données, ses notes, ses présences et ses échanges.</li>
           <li><strong>Ses intervenants</strong> voient, pour leurs cours seulement : nom, devoirs rendus, notes, réponses aux quiz, progression et présences.</li>
           <li><strong>La direction de son établissement</strong> (s’il en a choisi un) voit sa fiche, ses notes, ses présences et rédige les observations.
-            Ces observations ne sont visibles que de l’établissement et de l’administration.</li>
-          <li><strong>Un signal « À accompagner »</strong> est calculé quand la moyenne des cinq derniers travaux notés dans une matière passe sous 10/20,
-            à partir de trois travaux. Il est montré aux intervenants pour leurs cours, à la direction de l’établissement et à l’administration, pour qu’ils
-            proposent une aide. Il n’est pas enregistré, n’entraîne aucune décision automatique et disparaît quand les résultats remontent.</li>
+            Ces observations ne sont visibles que de l’établissement et de l’administration, sauf celles que l’établissement choisit de partager
+            avec les parents reliés.</li>
+          <li><strong>Un parent relié</strong> voit, pour son enfant seulement : classe, établissement, notes, devoirs à rendre, présences, prochaines séances et
+            observations partagées. Il ne voit <strong>jamais</strong> ses messages, ses questions, ses échanges avec l’assistant ni ses vidéos regardées.
+            L’élève voit dans son profil qui le suit. L’accès s’arrête dès que le lien est retiré.</li>
+          <li><strong>Un signal « À accompagner »</strong> est calculé quand la moyenne des cinq derniers travaux notés dans une matière passe sous un seuil
+            (10/20 à partir de trois travaux, sauf réglage différent de l’administration). Il est montré aux intervenants pour leurs cours, à la direction de l’établissement et à l’administration, pour qu’ils
+            proposent une aide. Il n’est pas enregistré, n’entraîne aucune décision automatique et disparaît quand les résultats remontent. Le parent ne le voit pas.</li>
+          <li><strong>Des rappels automatiques</strong> peuvent être activés par l’administration : devoir à rendre, longue absence de la plateforme (l’élève,
+            puis son enseignant), résultats fragiles (l’enseignant seulement). Ils arrivent dans les notifications du site et ne décident de rien.</li>
           <li><strong>L’administration de Khoulé Éducation</strong> a accès à l’ensemble pour gérer la plateforme ; son compte est protégé
-            par une vérification en deux étapes.</li>
+            par une vérification en deux étapes. Exception : elle ne lit une conversation privée que pour les messages qui ont été signalés.</li>
           <li><strong>Vos favoris</strong> ne sont affichés qu’à vous. Votre page « Mon activité récente » est construite à partir de votre travail
             (leçons, devoirs, quiz, questions) : aucun suivi supplémentaire n’est enregistré pour l’afficher.</li>
           <li><strong>L’historique de vos vidéos</strong> (position de lecture, temps regardé) n’est visible que de vous. Les intervenants et
@@ -74,7 +84,7 @@ export function PrivacyPage() {
           <li><strong>Les décisions sur votre inscription</strong> (demande de précision, validation, refus, suspension) sont gardées avec leur motif, leur date
             et leur auteur. Vous lisez le motif, l’administration aussi ; un établissement ne voit que ses propres décisions.</li>
           <li><strong>Un journal</strong> enregistre les opérations sensibles : changements de rôle, de statut ou d’équipe, modification des
-            coordonnées du responsable légal, notes modifiées ou supprimées, comptes et cours supprimés, sauvegardes, et ouverture de la fiche d’un élève par
+            coordonnées du responsable légal, liens et accords des parents, réglage des rappels, notes modifiées ou supprimées, comptes et cours supprimés, sauvegardes, et ouverture de la fiche d’un élève par
             l’administration. Il indique qui a agi, quand et sur quel compte, sans recopier la note ni les coordonnées. Il est lu par le super administrateur ;
             un administrateur n’y voit que ses propres actions, et une direction ce qui concerne son établissement. Personne ne peut le modifier depuis la plateforme.</li>
         </ul>
@@ -101,7 +111,10 @@ export function PrivacyPage() {
           <li>Site : <strong>Vercel</strong> (distribution des pages, sans accès aux données des comptes).</li>
           <li>Comptes et contenus scolaires : conservés tant que le compte existe. La suppression d’un compte par l’administration
             efface ses données et ses fichiers personnels.</li>
-          <li>Historique de l’assistant IA : 90 jours. Compteurs d’utilisation de l’IA : 30 jours.</li>
+          <li>Historique de l’assistant IA : 90 jours. Compteurs d’utilisation de l’IA par personne : 30 jours ; ensuite,
+            seulement des totaux par jour, sans nom.</li>
+          <li>Liens avec les parents et accords donnés, même retirés : tant que le compte de l’élève existe.
+            Rappels déjà envoyés : 400 jours, pour ne pas les répéter.</li>
           <li>Signalements traités : 12 mois.</li>
           <li>Décisions sur votre inscription et classes suivies chaque année : tant que le compte existe.</li>
           <li>Journal des opérations sensibles : 24 mois. Après la suppression d’un compte, il n’y reste aucun nom, seulement un identifiant technique.</li>

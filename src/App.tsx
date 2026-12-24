@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { RequireRole } from './auth/RequireRole';
 import { homeFor, useAuth } from './auth/AuthProvider';
 import { Layout } from './components/Layout';
@@ -31,6 +31,9 @@ const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard').then((m
 const Enrollments = lazy(() => import('./pages/admin/Enrollments').then((m) => ({ default: m.Enrollments })));
 const People = lazy(() => import('./pages/admin/People').then((m) => ({ default: m.People })));
 const PersonPage = lazy(() => import('./pages/admin/PersonPage').then((m) => ({ default: m.PersonPage })));
+const Automations = lazy(() => import('./pages/admin/Automations').then((m) => ({ default: m.Automations })));
+const AiUsagePage = lazy(() => import('./pages/admin/AiUsage').then((m) => ({ default: m.AiUsagePage })));
+const ParentSpace = lazy(() => import('./pages/parent/ParentSpace').then((m) => ({ default: m.ParentSpace })));
 const AuditLog = lazy(() => import('./pages/admin/AuditLog').then((m) => ({ default: m.AuditLog })));
 const AdminReferential = lazy(() => import('./pages/admin/AdminReferential').then((m) => ({ default: m.AdminReferential })));
 const AdminAssignments = lazy(() => import('./pages/admin/AdminAssignments').then((m) => ({ default: m.AdminAssignments })));
@@ -125,6 +128,8 @@ export default function App() {
         {/* Aussi pour le responsable pédagogique : la page vérifie ce titre, et la base ne lui donne que des totaux */}
         <Route path="/admin/suivi" element={<RequireRole roles={['admin', 'instructor']}><Pedagogy /></RequireRole>} />
         <Route path="/admin/journal" element={<RequireRole roles={['admin']}><AuditLog /></RequireRole>} />
+        <Route path="/admin/automatisations" element={<RequireRole roles={['admin', 'instructor']}><Automations /></RequireRole>} />
+        <Route path="/admin/ia" element={<RequireRole roles={['admin', 'instructor']}><AiUsagePage /></RequireRole>} />
         {/* Ancienne adresse, encore citée par les notifications */}
         <Route path="/admin/utilisateurs" element={<Navigate to="/admin/inscriptions" replace />} />
         <Route path="/admin/referentiel" element={<RequireRole roles={['admin']}><AdminReferential /></RequireRole>} />
@@ -133,27 +138,32 @@ export default function App() {
         <Route path="/admin/annonces" element={<RequireRole roles={['admin']}><AdminAnnouncements /></RequireRole>} />
         <Route path="/admin/moderation" element={<RequireRole roles={['admin']}><AdminModeration /></RequireRole>} />
 
-        {/* Commun */}
-        <Route path="/cours/:id" element={<CoursePage />} />
-        <Route path="/quiz/:id" element={<QuizPage />} />
-        <Route path="/favoris" element={<FavoritesPage />} />
-        <Route path="/calendrier" element={<CalendarPage />} />
-        <Route path="/questions" element={<QuestionsPage />} />
-        <Route path="/questions/:id" element={<QuestionDetail />} />
-        <Route path="/messages" element={<MessagesPage />} />
+        {/* Parent : son espace, les annonces et son profil. Le reste lui est fermé, ici comme dans la base */}
+        <Route path="/parent" element={<RequireRole roles={['parent']}><ParentSpace /></RequireRole>} />
         <Route path="/annonces" element={<AnnouncementsPage />} />
-        <Route path="/documents" element={<LibraryPage />} />
-        <Route path="/videos" element={<VideosPage />} />
-        <Route path="/videos/nouvelle" element={<VideoFormPage />} />
-        <Route path="/videos/parcours/:id" element={<PathPage />} />
-        <Route path="/videos/:id" element={<VideoPage />} />
-        <Route path="/videos/:id/modifier" element={<VideoFormPage />} />
-        <Route path="/ecole" element={<SchoolSpace />} />
-        <Route path="/admin/ecoles" element={<RequireRole roles={['admin']}><AdminSchools /></RequireRole>} />
-        <Route path="/assistant" element={<RequireRole roles={['student', 'instructor', 'admin']}><AssistantPage /></RequireRole>} />
-        <Route path="/recherche" element={<SearchPage />} />
         <Route path="/profil" element={<ProfilePage />} />
-        <Route path="/intervenants/:id" element={<InstructorPublicPage />} />
+
+        {/* Commun aux élèves, aux intervenants et à l'administration */}
+        <Route element={<RequireRole roles={['student', 'instructor', 'admin']}><Outlet /></RequireRole>}>
+          <Route path="/cours/:id" element={<CoursePage />} />
+          <Route path="/quiz/:id" element={<QuizPage />} />
+          <Route path="/favoris" element={<FavoritesPage />} />
+          <Route path="/calendrier" element={<CalendarPage />} />
+          <Route path="/questions" element={<QuestionsPage />} />
+          <Route path="/questions/:id" element={<QuestionDetail />} />
+          <Route path="/messages" element={<MessagesPage />} />
+          <Route path="/documents" element={<LibraryPage />} />
+          <Route path="/videos" element={<VideosPage />} />
+          <Route path="/videos/nouvelle" element={<VideoFormPage />} />
+          <Route path="/videos/parcours/:id" element={<PathPage />} />
+          <Route path="/videos/:id" element={<VideoPage />} />
+          <Route path="/videos/:id/modifier" element={<VideoFormPage />} />
+          <Route path="/ecole" element={<SchoolSpace />} />
+          <Route path="/admin/ecoles" element={<RequireRole roles={['admin']}><AdminSchools /></RequireRole>} />
+          <Route path="/assistant" element={<RequireRole roles={['student', 'instructor', 'admin']}><AssistantPage /></RequireRole>} />
+          <Route path="/recherche" element={<SearchPage />} />
+          <Route path="/intervenants/:id" element={<InstructorPublicPage />} />
+        </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

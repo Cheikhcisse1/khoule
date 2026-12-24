@@ -44,7 +44,7 @@ export function MessagesPage() {
         .or(`sender_id.eq.${uid},recipient_id.eq.${uid}`).order('created_at', { ascending: false }).limit(RECENT).then(must),
       // Un élève ne peut écrire qu'aux intervenants et à l'administration
       fetchAll<Contact>((from, to) => {
-        const q = supabase.from('profiles').select('id, first_name, last_name, role').neq('id', uid).eq('status', 'active');
+        const q = supabase.from('profiles').select('id, first_name, last_name, role').neq('id', uid).eq('status', 'active').neq('role', 'parent');
         return (profile!.role === 'student' ? q.neq('role', 'student') : q).order('last_name').order('id').range(from, to);
       }),
     ]);

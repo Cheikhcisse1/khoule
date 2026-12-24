@@ -174,19 +174,23 @@ Ajout de `parent` à la table `roles` et de `parents` aux publics de `announceme
 | `confirmed_at`, `revoked_at`, `revoked_by` | | |
 
 ### `parent_invites`
-`id`, `student_id`, `code_hash` (le code n'est jamais stocké en clair), `created_by`, `expires_at` (7 jours), `used_at`, `used_by`, `attempts`.
-Lisible par personne depuis l'application ; création et usage par fonctions, avec un nombre d'essais limité.
+`id`, `student_id`, `relation`, `code_hash` (le code n'est jamais stocké en clair), `created_by`, `expires_at` (7 jours), `used_at`, `used_by`.
+Lisible par personne depuis l'application ; création et usage par fonctions. Cinq codes en attente au plus par élève.
+`parent_code_tries` limite les essais à dix par heure et par compte.
 
 ### `consent_records`
-`id`, `student_id`, `given_by`, `method` (`declared`, `parent_account`, `paper`), `policy_version`, `given_at`, `withdrawn_at`.
-Les accords actuels restent dans `students` ; ils y seraient repris comme `declared`, sans prétendre qu'un parent les a confirmés.
+`id`, `student_id`, `given_by`, `policy_version`, `given_at`, `withdrawn_at`. Seulement les accords donnés depuis un compte parent :
+ceux déclarés à l'inscription restent dans `students`, sans prétendre qu'un parent les a confirmés.
 
 Colonne ajoutée : `student_followups.shared_with_parent`, à faux par défaut. Les observations existantes restent donc privées.
-Une observation ne se modifie pas aujourd'hui ; une fonction dédiée permettra de changer ce seul choix de partage.
+Le texte d'une observation ne se modifie pas ; `followup_share()` change seulement ce choix.
 
-Fonction `is_parent_of(élève)` : lien actif et compte actif. Les règles de lecture de `grades`, `attendance_marks`, `attendance_sheets`,
-`submissions` et `student_followups` sont élargies avec elle, une par une.
-Les règles fondées sur `auth_role() is not null` sont revues pour **exclure** les parents par défaut.
+Aucune règle de lecture des notes, devoirs ou présences n'est élargie. Le parent passe par `my_children()` et `child_overview()`,
+qui vérifient `is_parent_of(élève)` : lien actif et compte actif. `auth_role()` ne reconnaît pas les parents, ce qui leur ferme toutes les règles existantes.
+
+Fonctions : `parent_invite`, `parent_cancel_invites`, `family_links`, `parent_revoke` (établissement, administration) ; `parent_redeem`, `parent_consent` (parent) ; `parent_answer` (élève majeur, étudiant).
+
+Même migration : un administrateur ne lit plus que les messages privés **signalés** (décision D4), et les affectations des enseignants sont fermées aux parents.
 
 ## 9. Migration 37 — automatisations et usage de l'IA (lots 5 et 6)
 
@@ -195,16 +199,18 @@ Les règles fondées sur `auth_role() is not null` sont revues pour **exclure** 
 Une ligne par règle à créer du § 5.10. Les règles sont codées dans la base : l'écran les règle, il n'exécute pas de code libre.
 
 ### `automation_runs`
-`id`, `rule_key`, `started_at`, `finished_at`, `targeted`, `notified`, `error`. Conservation : 90 jours.
+`id`, `rule_key`, `started_at`, `finished_at`, `notified`, `error`. Conservation : 90 jours.
 
 ### `automation_sent`
-`rule_key`, `user_id`, `ref`, `sent_at`, clé primaire sur les trois premiers : la même alerte ne part pas deux fois.
+`rule_key`, `user_id`, `ref`, `sent_at`, clé primaire sur les trois premiers : la même alerte ne part pas deux fois. Conservation : 400 jours.
 
-`pg_cron` lance `run_automations()` ; l'échec d'une règle est enregistré et n'arrête pas les autres.
+`pg_cron` lance `run_automations()` chaque jour à 7 h (heure de Dakar) ; l'échec d'une règle est enregistré et n'arrête pas les autres.
 
 ### `ai_usage_daily`
 `day`, `audience` (`student`, `staff`), `calls`, `users`, clé primaire sur les deux premiers.
 Calculée chaque nuit depuis `ai_usage` avant sa purge à 30 jours. Aucun identifiant ni contenu de conversation.
+
+Autres fonctions : `crm_automations`, `automation_set`, `automation_preview`, `automation_run_now`, `crm_ai`, et `support_contents` (quiz, vidéos et documents de la matière et du niveau).
 
 ## 10. Droits et tests
 
@@ -255,6 +261,12 @@ where u.email = '<adresse>' and p.role = 'admin';
 
 1. Appliquer la migration 35. L'ancien site continue de fonctionner.
 2. Publier le site.
+
+### Lots 5 et 6 : ordre à suivre
+
+1. Appliquer les migrations 36 puis 37. L'ancien site continue de fonctionner ; les cinq règles sont éteintes.
+2. Publier le site aussitôt après : il porte la nouvelle page de confidentialité et l'espace parent.
+3. Remettre les premiers codes, puis activer les rappels voulus, un par un, après avoir regardé « Qui serait prévenu ? ».
 
 Téléphone perdu : le propriétaire du projet retire la vérification du compte dans Supabase (Authentication, Users), puis l'administrateur l'active de nouveau.
 

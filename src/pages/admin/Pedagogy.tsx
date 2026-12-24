@@ -30,7 +30,8 @@ export function Pedagogy() {
   const go = (next: Record<string, string>) => setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)), { replace: true });
   return (
     <>
-      <PageHeader title="Suivi pédagogique" subtitle={admin ? 'Résultats, élèves à accompagner et contenus les plus suivis.' : 'Résultats et contenus les plus suivis, en totaux.'} />
+      <PageHeader title="Suivi pédagogique" subtitle={admin ? 'Résultats, élèves à accompagner et contenus les plus suivis.' : 'Résultats et contenus les plus suivis, en totaux.'}
+        actions={admin ? undefined : <><Link to="/admin/automatisations" className="btn btn-secondary">Automatisations</Link><Link to="/admin/ia" className="btn btn-secondary">Usage de l’IA</Link></>} />
       <Tabs value={tab} onChange={(t) => go({ onglet: t === 'resultats' ? '' : t })} tabs={tabs} />
       <div className="tab-panel">
         {tab === 'resultats' && <ResultsTable onOpen={admin ? (c, s) => go({ onglet: 'eleves', classe: String(c), matiere: String(s) }) : undefined} />}
