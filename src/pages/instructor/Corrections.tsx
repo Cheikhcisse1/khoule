@@ -9,7 +9,8 @@ import type { Correction, Grade, PersonName, Submission } from '../../lib/types'
 import { Icon } from '../../components/Icon';
 import { Badge, Button, Card, Empty, ErrorBox, Field, Modal, PageHeader, RichText, Spinner, Tabs, useAction } from '../../components/ui';
 import { FileLinks, FilePicker } from '../../components/Files';
-import { correctionText, preCorrect } from '../../lib/ai';
+import { correctionText, preCorrect, WHY } from '../../lib/ai';
+import { fr, justify } from '../../lib/stylo';
 
 interface Row extends Submission {
   student: PersonName;
@@ -94,14 +95,18 @@ function GradeModal({ row, userId, onClose, onSaved }: { row: Row; userId: strin
   // Pré-correction Stylo Rouge : remplit la note et les commentaires, l'intervenant relit avant d'enregistrer.
   const runAi = () => void ai.run(async () => {
     const r = await preCorrect(row.id);
-    const n = Math.min(max, Math.max(0, Math.round(Number(r.result.note) * 2) / 2));
-    setValue(String(n));
-    setFeedback(correctionText(r.result));
+    const j = justify(r.result, max);
+    setValue(j.note === null ? '' : String(j.note));
+    setFeedback(correctionText(r.result, j, max));
     setAiNote(`Proposition de Stylo Rouge (confiance ${r.result.confiance ?? 'moyenne'}) : relisez et ajustez avant d'enregistrer.`
+      + (j.warning ? ` ${j.warning}` : '')
       + (r.skipped_files ? ` ${r.skipped_files} fichier(s) non lu(s) par l'IA (PDF scanné, Word ou trop lourd) : vérifiez-les vous-même.` : '')
       + (r.partial_files ? ` ${r.partial_files} PDF lu(s) en partie seulement (pages scannées ou texte trop long) : vérifiez la note.` : ''));
   });
   const sc = value ?? (data?.grade ? String(data.grade.score) : '');
+  // La note a été changée, mais les commentaires expliquent encore l'ancienne : l'élève verrait deux notes différentes
+  const explained = fb.split('\n').find((l) => l.startsWith(WHY));
+  const stale = !!explained && sc.trim() !== '' && explained.trim() !== `${WHY} ${fr(Number(sc.replace(',', '.')))}/${fr(max)}`;
 
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -139,6 +144,7 @@ function GradeModal({ row, userId, onClose, onSaved }: { row: Row; userId: strin
             <Field label={`Note sur ${max}`} required>
               <input inputMode="decimal" value={sc} onChange={(e) => setValue(e.target.value)} required placeholder={`0 – ${max}`} />
             </Field>
+            {stale && <p className="small" role="status"><Icon name="warning" /> Les commentaires expliquent une autre note : mettez à jour « {WHY.replace(' :', '')} » pour que l’élève comprenne la vôtre.</p>}
             <Field label="Commentaires / correction" required>
               <textarea rows={8} value={fb} onChange={(e) => setFeedback(e.target.value)} required />
             </Field>
