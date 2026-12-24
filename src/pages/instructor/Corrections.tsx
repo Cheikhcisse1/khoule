@@ -98,7 +98,8 @@ function GradeModal({ row, userId, onClose, onSaved }: { row: Row; userId: strin
     setValue(String(n));
     setFeedback(correctionText(r.result));
     setAiNote(`Proposition de Stylo Rouge (confiance ${r.result.confiance ?? 'moyenne'}) : relisez et ajustez avant d'enregistrer.`
-      + (r.skipped_files ? ` ${r.skipped_files} fichier(s) non lu(s) par l'IA (PDF ou trop lourd) : vérifiez-les vous-même.` : ''));
+      + (r.skipped_files ? ` ${r.skipped_files} fichier(s) non lu(s) par l'IA (PDF scanné, Word ou trop lourd) : vérifiez-les vous-même.` : '')
+      + (r.partial_files ? ` ${r.partial_files} PDF lu(s) en partie seulement (pages scannées ou texte trop long) : vérifiez la note.` : ''));
   });
   const sc = value ?? (data?.grade ? String(data.grade.score) : '');
 
@@ -133,7 +134,7 @@ function GradeModal({ row, userId, onClose, onSaved }: { row: Row; userId: strin
           <form className="form" onSubmit={save}>
             <div className="ai-box">
               <Button type="button" variant="secondary" loading={ai.busy} onClick={runAi}><Icon name="edit_note" /> Pré-corriger avec Stylo Rouge</Button>
-              <span className="small muted">{aiNote ?? 'L’IA lit la consigne, le texte (nom et coordonnées masqués) et les photos de la copie, puis propose une note et des commentaires. Les photos sont transmises telles quelles au service d’IA : évitez de la lancer si une photo montre le visage de l’élève. Rien n’est envoyé à l’élève sans votre validation.'}</span>
+              <span className="small muted">{aiNote ?? 'L’IA lit la consigne, le texte et les PDF (nom et coordonnées masqués) et les photos de la copie, puis propose une note et des commentaires. Les photos sont transmises telles quelles au service d’IA : évitez de la lancer si une photo montre le visage de l’élève. Rien n’est envoyé à l’élève sans votre validation.'}</span>
             </div>
             <Field label={`Note sur ${max}`} required>
               <input inputMode="decimal" value={sc} onChange={(e) => setValue(e.target.value)} required placeholder={`0 – ${max}`} />
