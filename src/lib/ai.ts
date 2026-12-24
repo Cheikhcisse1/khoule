@@ -33,7 +33,7 @@ const MESSAGES: Record<string, string> = {
   rate_limited: 'L’assistant est très demandé en ce moment. Réessayez dans une minute.',
   no_server_key: 'L’assistant n’est pas encore configuré (clé Groq manquante côté serveur).',
   message_too_long: 'Message trop long (2 000 caractères maximum).',
-  no_readable_content: 'Cette copie ne contient ni texte ni photo lisible (les PDF ne sont pas encore lus par l’IA).',
+  no_readable_content: 'L’IA ne trouve rien à lire dans cette copie. Elle lit le texte, les photos (JPG, PNG, WebP) et les PDF qui contiennent du texte, pas les PDF scannés ni les fichiers Word.',
   not_found: 'Copie introuvable.',
   doc_not_found: 'Ce document est introuvable ou ne vous est pas accessible.',
   doc_not_indexed: 'Ce document est en cours de préparation pour l’assistant. Réessayez dans quelques minutes.',
@@ -91,7 +91,7 @@ async function indexLoop(onProgress?: (r: IndexResult) => void, retry = false): 
 export const indexSoon = () => { void indexContent().catch(() => {}); };
 
 export const preCorrect = (submissionId: string) =>
-  invoke<{ result: AiCorrection; skipped_files: number; remaining: number }>({ mode: 'correct', submission_id: submissionId });
+  invoke<{ result: AiCorrection; skipped_files: number; partial_files?: number; remaining: number }>({ mode: 'correct', submission_id: submissionId });
 
 /** Propose des questions à partir d'une leçon ou d'un support. Rien n'est enregistré : l'intervenant relit et publie. */
 export const draftQuiz = (doc: string, count: number) =>
