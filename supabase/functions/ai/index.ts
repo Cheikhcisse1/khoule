@@ -120,7 +120,7 @@ async function callGroq(messages: Msg[], images: Img[], json: boolean): Promise<
     : messages;
   const payload: Record<string, unknown> = {
     model: vision ? VISION_MODEL : TEXT_MODEL, messages: msgs,
-    temperature: json ? 0.2 : 0.5, max_completion_tokens: json ? 8000 : 2500,
+    temperature: json ? 0.2 : 0.5, max_completion_tokens: json ? 4000 : 2500,
   };
   if (!vision && !CUSTOM_PROVIDER) payload.reasoning_effort = 'low';
   if (json) payload.response_format = { type: 'json_object' };
