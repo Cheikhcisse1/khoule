@@ -4,6 +4,7 @@
 
 - Un onglet resté ouvert pendant une mise à jour du site ne devient plus blanc : la page se recharge seule, une fois.
 - Une page qui ne peut pas s'afficher montre un message et un bouton pour recharger.
+- Le super administrateur nomme ou retire un responsable pédagogique depuis la fiche d'un intervenant validé.
 
 ## Décembre 2026 — CRM intégré
 

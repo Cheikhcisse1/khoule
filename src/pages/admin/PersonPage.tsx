@@ -113,6 +113,13 @@ function Sheet({ data, isSelf, meId, reload, className, higher }:
           {isSuper && isTopAdmin && supers.length > 1 && (
             <ConfirmButton variant="ghost" message={`Retirer le titre de super administrateur à ${fullName(p)} ?`} onConfirm={() => void setLevel(p, null)}>Retirer le titre</ConfirmButton>
           )}
+          {isSuper && p.role === 'instructor' && p.status === 'active' && !candidate && !data.level && (
+            <ConfirmButton variant="ghost" message={`Nommer ${fullName(p)} responsable pédagogique ? Cette personne verra le suivi pédagogique de toute la plateforme (en totaux, sans nom d’élève), les réglages des rappels et l’usage de l’IA.`}
+              onConfirm={() => void setLevel(p, 'pedagogical_lead')}><Icon name="insights" /> Nommer responsable pédagogique</ConfirmButton>
+          )}
+          {isSuper && data.level === 'pedagogical_lead' && (
+            <ConfirmButton variant="ghost" message={`Retirer le titre de responsable pédagogique à ${fullName(p)} ?`} onConfirm={() => void setLevel(p, null)}>Retirer le titre</ConfirmButton>
+          )}
           {!isSelf && !locked && (p.status === 'suspended'
             ? <Button variant="secondary" loading={busy} onClick={() => void decide(p, 'reactivated')}>Réactiver</Button>
             : <Button variant="ghost" onClick={() => setAsking('suspended')}>Suspendre</Button>)}

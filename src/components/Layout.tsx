@@ -10,6 +10,7 @@ import { Avatar, Spinner } from './ui';
 import { Logo } from './Logo';
 import { ErrorBoundary } from './ErrorBoundary';
 import { roleLabel, useMySchools } from '../lib/schools';
+import { useIsLead } from '../lib/crm';
 import { useRefData } from '../lib/hooks';
 import { ForcePassword } from './ForcePassword';
 
@@ -110,13 +111,15 @@ export function Layout() {
   }, [menuOpen]);
   // « Mon école » apparaît pour les responsables d'établissement (directeur, proviseur, filière)
   const { data: mySchools } = useMySchools(profile?.id);
+  const lead = useIsLead(profile?.role === 'instructor' ? profile.id : undefined);
 
   if (!profile) return null;
   const items: NavEntry[] = mySchools?.length
     ? (profile.role === 'instructor'
         ? [{ to: '/ecole', label: 'Mon école', short: 'École', icon: 'school' } as NavEntry, ...NAV.instructor.filter((i) => !LEADER_HIDDEN.includes(i.to))]
         : [...NAV[profile.role].slice(0, 1), { to: '/ecole', label: 'Mon école', short: 'École', icon: 'school' } as NavEntry, ...NAV[profile.role].slice(1)])
-    : NAV[profile.role];
+    : [...NAV[profile.role]];
+  if (lead) items.splice(items.findIndex((i) => i.to === '/assistant'), 0, { to: '/admin/suivi', label: 'Suivi pédagogique', icon: 'insights' });
   const quick = items.filter((i) => i.short).slice(0, 4);
 
   const onSearch = (e: FormEvent) => {
