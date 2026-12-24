@@ -1,9 +1,11 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { RequireRole } from './auth/RequireRole';
 import { homeFor, useAuth } from './auth/AuthProvider';
 import { Layout } from './components/Layout';
 import { FullPageSpinner } from './components/ui';
+import { PageBoundary } from './components/PageBoundary';
+import { lazyPage as lazy } from './lib/lazyPage';
 import { Landing } from './pages/Landing';
 import { MfaChallenge, MfaSetup } from './components/Mfa';
 import { isConfigured, mayHaveSession } from './lib/supabase';
@@ -81,6 +83,7 @@ function useCanonical() {
 
 export default function App() {
   const { session, mfaRequired, mfaMissing } = useAuth();
+  const { pathname } = useLocation();
   useCanonical();
   if (!isConfigured) return <SetupNotice />;
   // Vérification en deux étapes activée : le code est demandé avant tout accès
@@ -89,6 +92,7 @@ export default function App() {
   if (session && mfaMissing) return <MfaSetup />;
 
   return (
+    <PageBoundary path={pathname}>
     <Suspense fallback={<FullPageSpinner />}>
     <Routes>
       <Route path="/" element={<Home />} />
@@ -169,5 +173,6 @@ export default function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>
+    </PageBoundary>
   );
 }
